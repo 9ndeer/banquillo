@@ -9,7 +9,8 @@ let last = 0;
 
 function ttlFor(path) {
   if (/CmpPartido/.test(path)) return 7 * 24 * 3600e3;   // actas: casi no cambian
-  return 15 * 60e3;                                       // jornadas, calendario y clasificación
+  if (/CmpJornada/.test(path)) return 3 * 60e3;          // jornada: corta, para seguir los partidos en directo
+  return 15 * 60e3;                                       // calendario y clasificación
 }
 
 function decode(buf, ct) {

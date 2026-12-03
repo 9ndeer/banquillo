@@ -40,3 +40,4 @@ grant all on table public.docs to service_role;
 grant all on table public.fvf_cache to service_role;
 
 -- Administradores: ver supabase/admin.sql
+-- Tiempo real: ver supabase/realtime.sql

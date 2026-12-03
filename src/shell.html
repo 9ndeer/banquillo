@@ -262,11 +262,11 @@ body.locked .app,body.locked .skip{display:none}
 .svgbox{display:flex;justify-content:center}.svgbox svg{display:block;width:100%;height:auto;max-height:calc(100vh - 120px);touch-action:none}
 #bdsvg .tk{cursor:grab}#bdsvg .tk:active{cursor:grabbing}#bdsvg .dw{cursor:pointer}#bdsvg .hdl{fill:#fff;stroke:#111;stroke-width:.25;cursor:move}
 #bdsvg .dw.sel path:last-child,#bdsvg .dw.sel rect,#bdsvg .dw.sel ellipse,#bdsvg .dw.sel text{filter:drop-shadow(0 0 .5px #000) drop-shadow(0 0 .6px #fff)}
-.pres{display:none;position:absolute;top:12px;right:12px}
+.pres{display:none;position:absolute;top:12px;right:12px;gap:8px;align-items:center}.pres .ib{background:#111;color:#fff}.pres .ib:hover{background:#333}.pres .pf{color:#fff;font-size:var(--t-sec);font-weight:500;padding:0 6px}
 .stage.isfull,.stage.fake{display:flex;align-items:center;justify-content:center;background:#0e3a26;border:0}
 .stage.fake{position:fixed;inset:0;z-index:30}
 .stage.isfull .svgbox,.stage.fake .svgbox{width:100%;height:100%}.stage.isfull svg,.stage.fake svg{width:100%;height:100%;max-height:none}
-.stage.isfull .pres,.stage.fake .pres{display:block}
+.stage.isfull .pres,.stage.fake .pres{display:flex}
 .frames{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 10px;border:1px solid var(--line);border-top:0}
 .fr{min-width:40px;height:40px;border-radius:999px;border:1px solid var(--line2);background:var(--bg);font-weight:600}.fr.on{background:var(--ink);border-color:var(--ink);color:var(--onink)}
 .frames .spd{width:auto;min-height:40px;padding-top:4px;padding-bottom:4px}.fsp{flex:1}
@@ -280,6 +280,11 @@ body.locked .app,body.locked .skip{display:none}
 .bpl b{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--onink);font:400 .8125rem/1 var(--display)}
 .bpl:hover{border-color:var(--ink)}.bpl.off{opacity:.55}
 @media (max-width:1100px){.bdgrid{grid-template-columns:minmax(0,1fr)}.bdside{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.bdside section{border-right:1px solid var(--line)}}
+.peers{display:flex;align-items:center;gap:8px;padding:0 8px;font-size:var(--t-meta);color:var(--char)}.peers[hidden]{display:none}.peers i,.bdlive i{width:8px;height:8px;border-radius:50%;background:var(--win);box-shadow:0 0 0 3px light-dark(#d9f0e3,#173d26)}
+.bdlive{display:inline-flex;align-items:center;gap:8px;font-size:var(--t-sec);font-weight:500;color:var(--win);margin-left:4px}.bdlive[hidden]{display:none}
+.res.live{background:light-dark(#e3f4ea,#173d26);color:var(--win)}.res.live::after{content:"en juego";display:block;font:500 .625rem/1 var(--sans);text-transform:uppercase;letter-spacing:.04em;margin-top:2px}
+.livetag{display:inline-flex;align-items:center;gap:6px;color:var(--win);font-weight:600}.livetag::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--win);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
 /* cartel */
 .campaign{position:relative;overflow:hidden;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 40px;align-items:end;padding:clamp(24px,4vw,44px);background:light-dark(#111111,#1f1f21);color:#fff;margin-bottom:24px}
 .campaign::after{content:"";position:absolute;right:-90px;top:50%;width:300px;height:300px;transform:translateY(-50%);border:2px solid rgba(255,255,255,.12);border-radius:50%;pointer-events:none}
@@ -475,6 +480,7 @@ main{padding:20px 16px calc(var(--tabh) + 40px + var(--safeb))}
 .svgbox svg{max-height:none}
 .frames .fsp{flex-basis:100%;height:0}
 .bdside{margin-inline:-16px;border-inline:0;grid-template-columns:minmax(0,1fr)}.bdside section{border-right:0}
+.peers{order:2;padding:0;flex:none}.peers span{display:none}
 /* cuentas */
 .asbar{margin:-4px -16px 16px;border-inline:0}.asbar .btn{flex:1 1 100%}
 .accs{margin-inline:-16px;border-inline:0}.accs .acts{width:100%}.accs .acts .btn{flex:1 1 auto}
@@ -516,6 +522,7 @@ main{padding:20px 16px calc(var(--tabh) + 40px + var(--safeb))}
 <div class="app">
   <aside class="side">
     <div class="brand"><b>Banquillo</b><span id="teamName">Mi equipo</span></div>
+    <div class="peers" id="peers" role="status" hidden></div>
     <nav class="nav" id="nav" aria-label="Secciones"></nav>
     <div class="sidefoot" id="sidefoot"></div>
   </aside>

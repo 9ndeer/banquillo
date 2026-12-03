@@ -49,10 +49,10 @@ function placeRival(sys){const b=BD.b;const old=b.tokens.filter(t=>t.k==='rv').m
 
 /* cambios con deshacer y guardado */
 function bdSnap(){BD.hist.push(JSON.stringify(BD.b));if(BD.hist.length>80)BD.hist.shift();BD.fut=[]}
-function bdSave(){if(!BD.b||!BD.id)return;BD.b.at=Date.now();S.boards[BD.id]=BD.b;BD.dirty=true;clearTimeout(BD.saveT);BD.saveT=setTimeout(bdFlush,700)}
+function bdSave(){if(!BD.b||!BD.id)return;BD.b.at=Date.now();S.boards[BD.id]=BD.b;BD.dirty=true;clearTimeout(BD.saveT);BD.saveT=setTimeout(bdFlush,700);clearTimeout(BD.rtT);BD.rtT=setTimeout(()=>rtSend({k:'full',b:BD.id,board:BD.b}),60)}
 function bdFlush(){clearTimeout(BD.saveT);if(BD.dirty&&BD.id&&BD.b){BD.dirty=false;put(BD.id,BD.b)}}
 function mut(fn,full){bdSnap();fn();bdSave();full?bdRender():bdDraw()}
-function bdOpen(id){bdFlush();BD.id=id;BD.b=id&&S.boards[id]?clone(S.boards[id]):null;BD.fi=0;BD.sel=null;BD.hist=[];BD.fut=[];BD.play=null;BD.tmp=null}
+function bdOpen(id,remote){bdFlush();if(id&&!remote)setTimeout(()=>{rtSend({k:'open',b:id});rtTrack()},0);BD.id=id;BD.b=id&&S.boards[id]?clone(S.boards[id]):null;BD.fi=0;BD.sel=null;BD.hist=[];BD.fut=[];BD.play=null;BD.tmp=null}
 
 /* dibujo del campo (en metros, eje del campo) */
 function pitchMarks(){const P=bdP(),L=P.L,W=P.W;let s='';const n=12;
@@ -105,7 +105,7 @@ function bdSVG(exp,pos,drs,op){const P=bdP(),b=BD.b,vb=bdViewBox(),rot=bdRot();c
   s+=`<rect x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}" fill="#1b6140"/>`;
   s+=`<g transform="${tf}">${pitchMarks()}`;
   for(const d of drs)if(d.t!=='text')s+=drawingSVG(d,!exp&&BD.sel===d.id,op);
-  if(!exp&&BD.tmp&&BD.tmp.t!=='text')s+=drawingSVG(BD.tmp,false);
+  if(!exp&&BD.tmp&&BD.tmp.t!=='text')s+=drawingSVG(BD.tmp,false);if(!exp&&BD.rtmp&&BD.rtmp.t!=='text')s+=drawingSVG(BD.rtmp,false,.75);
   if(!exp&&BD.sel){const d=drs.find(x=>x.id===BD.sel);if(d&&['run','pass','drib','line'].includes(d.t)){const a=d.pts[0],z=d.pts[d.pts.length-1];const c=d.c||[(a[0]+z[0])/2,(a[1]+z[1])/2];s+=`<circle data-h="c" cx="${c[0]}" cy="${c[1]}" r="${bR()*.7}" class="hdl"/>`}}
   s+=`</g>`;
   for(const d of drs)if(d.t==='text')s+=textSVG(d,!exp&&BD.sel===d.id,op);
@@ -114,7 +114,7 @@ function bdSVG(exp,pos,drs,op){const P=bdP(),b=BD.b,vb=bdViewBox(),rot=bdRot();c
   return s+`</svg>`}
 
 /* vista */
-function bdIcon(k){const P={move:'<path d="M6 3l12 7-5 1.5L10.5 17z"/>',run:'<path d="M4 19L18 6"/><path d="M11 5h8v8"/>',pass:'<path d="M4 19L18 6" stroke-dasharray="3 3"/><path d="M11 5h8v8"/>',drib:'<path d="M3 17c2-3 4 1 6-2s4 1 6-2 2-2 3-3"/><path d="M13 6h6v6"/>',line:'<path d="M4 19L20 5"/>',rect:'<rect x="4" y="6" width="16" height="12" rx="2" stroke-dasharray="3 2"/>',ell:'<ellipse cx="12" cy="12" rx="8.5" ry="6" stroke-dasharray="3 2"/>',pen:'<path d="M4 20l4-1 10-10-3-3L5 16z"/>',text:'<path d="M5 6h14M12 6v13M9 19h6"/>',erase:'<path d="M8 20h12M4 15l9-9 6 6-7 7H8z"/>',undo:'<path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12"/>',redo:'<path d="M15 7l5 5-5 5"/><path d="M20 12H10a6 6 0 0 0 0 12"/>',play:'<path d="M7 4l13 8-13 8z" fill="currentColor"/>',stop:'<rect x="6" y="6" width="12" height="12" fill="currentColor"/>',full:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',img:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 5 5 3-3 5 5"/>',rot:'<path d="M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5"/>'};
+function bdIcon(k){const P={move:'<path d="M6 3l12 7-5 1.5L10.5 17z"/>',run:'<path d="M4 19L18 6"/><path d="M11 5h8v8"/>',pass:'<path d="M4 19L18 6" stroke-dasharray="3 3"/><path d="M11 5h8v8"/>',drib:'<path d="M3 17c2-3 4 1 6-2s4 1 6-2 2-2 3-3"/><path d="M13 6h6v6"/>',line:'<path d="M4 19L20 5"/>',rect:'<rect x="4" y="6" width="16" height="12" rx="2" stroke-dasharray="3 2"/>',ell:'<ellipse cx="12" cy="12" rx="8.5" ry="6" stroke-dasharray="3 2"/>',pen:'<path d="M4 20l4-1 10-10-3-3L5 16z"/>',text:'<path d="M5 6h14M12 6v13M9 19h6"/>',erase:'<path d="M8 20h12M4 15l9-9 6 6-7 7H8z"/>',undo:'<path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12"/>',redo:'<path d="M15 7l5 5-5 5"/><path d="M20 12H10a6 6 0 0 0 0 12"/>',prev:'<path d="M15 5l-7 7 7 7"/>',next:'<path d="M9 5l7 7-7 7"/>',play:'<path d="M7 4l13 8-13 8z" fill="currentColor"/>',stop:'<rect x="6" y="6" width="12" height="12" fill="currentColor"/>',full:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',img:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 5 5 3-3 5 5"/>',rot:'<path d="M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5"/>'};
   return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[k]||''}</svg>`}
 function bdCtx(){const b=BD.b,f=bdFrame();if(!BD.sel)return `<span class="meta">${BD.tool==='move'?'Arrastra las fichas. Toca una ficha o un dibujo para editarlo.':BD.tool==='erase'?'Toca una ficha o un dibujo para quitarlo.':BD.tool==='text'?'Toca el campo donde quieras el texto.':'Arrastra sobre el campo para dibujar.'}</span>`;
   const t=b.tokens.find(x=>x.id===BD.sel);
@@ -132,11 +132,11 @@ function bdRender(){const root=$('#bdroot');if(!root)return;root.dataset.on='1';
   const list=bdList();if(BD.id&&!S.boards[BD.id])bdOpen(null);if(!BD.id&&list.length)bdOpen(list[0].id);
   if(!BD.b){root.innerHTML=`<div class="frame"><div class="empty">${ic('pizarra',40)}<h3>Tu primera pizarra</h3><p>Sale con tu once más habitual colocado en el sistema que elijas. Luego mueves fichas, dibujas carreras y pases, y montas la jugada por pasos.</p><button class="btn pri" data-act="bdNew">Crear pizarra</button></div></div>`;return}
   const b=BD.b,fmtO=[[11,'Fútbol 11'],[8,'Fútbol 8'],[7,'Fútbol 7']];const ms=matches('all').filter(m=>Object.values(m.lineup||{}).some(r=>r.t));
-  root.innerHTML=`<div class="bdtop"><label class="vh" for="bd-pick">Pizarra</label><select id="bd-pick" data-bd="pick">${list.map(x=>`<option value="${x.id}" ${x.id===BD.id?'selected':''}>${esc(x.name||'Sin nombre')}</option>`).join('')}</select><button class="btn sm" data-act="bdNew">Nueva</button><button class="btn sm" data-act="bdDup">Duplicar</button><button class="btn sm dang" data-act="bdDelBoard">Borrar</button></div>
+  root.innerHTML=`<div class="bdtop"><label class="vh" for="bd-pick">Pizarra</label><select id="bd-pick" data-bd="pick">${list.map(x=>`<option value="${x.id}" ${x.id===BD.id?'selected':''}>${esc(x.name||'Sin nombre')}</option>`).join('')}</select><button class="btn sm" data-act="bdNew">Nueva</button><button class="btn sm" data-act="bdDup">Duplicar</button><button class="btn sm dang" data-act="bdDelBoard">Borrar</button><span class="bdlive" id="bdlive" hidden></span></div>
   <div class="bdgrid"><div class="bdmain">
     <div class="tools" role="toolbar" aria-label="Herramientas">${TOOLS.map(([k,l])=>`<button class="tl" data-act="bdTool" data-v="${k}" aria-pressed="${BD.tool===k}" title="${l}">${bdIcon(k)}<span>${l}</span></button>`).join('')}<span class="tsep"></span><div class="bsw">${BCOL.map(c=>`<button class="sw ${BD.col===c?'on':''}" style="--c:${c}" data-act="bdPen" data-v="${c}" aria-label="Color de dibujo"></button>`).join('')}</div><button class="tl" data-act="bdUndo" title="Deshacer (Ctrl+Z)" ${BD.hist.length?'':'disabled'}>${bdIcon('undo')}<span>Deshacer</span></button><button class="tl" data-act="bdRedo" title="Rehacer" ${BD.fut.length?'':'disabled'}>${bdIcon('redo')}<span>Rehacer</span></button></div>
     <div class="bctx" id="bdctx">${bdCtx()}</div>
-    <div class="stage" id="bdstage"><div class="svgbox" id="bdbox">${bdSVG()}</div><div class="pres"><button class="btn sm" data-act="bdFull">Salir</button></div></div>
+    <div class="stage" id="bdstage"><div class="svgbox" id="bdbox">${bdSVG()}</div><div class="pres"><button class="ib" data-act="bdPrev" aria-label="Paso anterior">${bdIcon('prev')}</button><button class="ib" data-act="bdPlay" aria-label="Reproducir">${bdIcon('play')}</button><button class="ib" data-act="bdNext" aria-label="Paso siguiente">${bdIcon('next')}</button><span id="bdpf" class="pf"></span><button class="btn sm" data-act="bdFull">Salir</button></div></div>
     <div class="frames"><button class="ib" data-act="bdPlay" aria-label="${BD.play?'Parar':'Reproducir la jugada'}" ${b.frames.length<2?'disabled':''}>${bdIcon(BD.play?'stop':'play')}</button>${b.frames.map((_,i)=>`<button class="fr ${i===BD.fi?'on':''}" data-act="bdFrame" data-v="${i}" aria-label="Paso ${i+1}">${i+1}</button>`).join('')}<button class="btn sm" data-act="bdAddFrame">+ Paso</button>${b.frames.length>1?'<button class="btn sm ghost" data-act="bdDelFrame">Quitar paso</button>':''}<label class="vh" for="bd-spd">Velocidad</label><select id="bd-spd" data-bd="spd" class="spd">${[[.5,'Lento'],[1,'Normal'],[2,'Rápido']].map(([v,l])=>`<option value="${v}" ${BD.speed===v?'selected':''}>${l}</option>`).join('')}</select><span class="fsp"></span><button class="ib" data-act="bdRot" title="Girar el campo" aria-label="Girar el campo">${bdIcon('rot')}</button><button class="btn sm ${BD.half?'pri':''}" data-act="bdHalf" aria-pressed="${BD.half}">Medio campo</button><button class="ib" data-act="bdFull" title="Presentar a pantalla completa" aria-label="Presentar">${bdIcon('full')}</button><button class="ib" data-act="bdPng" title="Descargar imagen" aria-label="Descargar imagen">${bdIcon('img')}</button></div>
     <div class="adds"><span class="lbl">Añadir</span><button class="btn sm" data-act="bdAdd" data-v="rv"><i class="dot" style="background:${b.c2}"></i>Rival</button><button class="btn sm" data-act="bdAdd" data-v="nt"><i class="dot" style="background:#ffd400"></i>Comodín</button><button class="btn sm" data-act="bdAdd" data-v="ball"><i class="dot" style="background:#fff;box-shadow:inset 0 0 0 2px #111"></i>Balón</button><button class="btn sm" data-act="bdAdd" data-v="cone"><i class="dot tri"></i>Cono</button></div>
   </div><aside class="bdside">
@@ -151,10 +151,10 @@ function bdRender(){const root=$('#bdroot');if(!root)return;root.dataset.on='1';
     <section><h3 class="sub">Banquillo</h3><p class="meta" style="margin-bottom:8px">Toca un jugador para sacarlo al campo. Para cambiar a uno que ya está, tócalo en el campo y elige otro.</p>${bdBench()}</section>
     <section><h3 class="sub">Notas</h3><label class="vh" for="bd-notes">Notas de la pizarra</label><textarea id="bd-notes" data-bd="notes" placeholder="Qué se trabaja, consignas…">${esc(b.notes||'')}</textarea></section>
   </aside></div>`;
-  fixInputs(root)}
-function bdDraw(){const box=$('#bdbox');if(!box){bdRender();return}box.innerHTML=bdSVG();const c=$('#bdctx');if(c&&!(document.activeElement&&c.contains(document.activeElement)))c.innerHTML=bdCtx();
+  fixInputs(root);const pf=$('#bdpf');if(pf)pf.textContent=`Paso ${BD.fi+1} de ${b.frames.length}`;bdPeers()}
+function bdDraw(){const box=$('#bdbox');if(!box){bdRender();return}box.innerHTML=bdSVG();const pf=$('#bdpf');if(pf&&BD.b)pf.textContent=`Paso ${BD.fi+1} de ${BD.b.frames.length}`;const c=$('#bdctx');if(c&&!(document.activeElement&&c.contains(document.activeElement)))c.innerHTML=bdCtx();
   const u=$('[data-act=bdUndo]'),r=$('[data-act=bdRedo]');if(u)u.disabled=!BD.hist.length;if(r)r.disabled=!BD.fut.length}
-function bdMount(){const root=$('#bdroot');if(!root)return;if(root.dataset.on&&BD.drag)return;if(!S.boards)S.boards={};
+function bdMount(){const root=$('#bdroot');if(!root)return;if(root.dataset.on&&(BD.drag||bdPres()))return;if(!S.boards)S.boards={};
   if(BD.id&&S.boards[BD.id]&&!BD.dirty&&!BD.drag&&!BD.play&&JSON.stringify(S.boards[BD.id])!==JSON.stringify(BD.b)){BD.b=clone(S.boards[BD.id])}
   bdRender()}
 
@@ -170,11 +170,12 @@ function bdDown(e){const svg=e.target.closest('#bdsvg');if(!svg||BD.play||!BD.b)
   if(BD.tool==='text'){openDrawer({type:'bdText',p:clampP(p)});return}
   BD.sel=null;BD.tmp={id:'d'+bid(),t:BD.tool,col:BD.col,pts:[clampP(p),clampP(p)]};BD.drag={k:'n'};bdDraw()}
 function bdMove(e){if(!BD.drag)return;const svg=$('#bdsvg');if(!svg)return;const p=toP(svgPt(svg,e)),f=bdFrame(),D=BD.drag;
-  if(D.k==='t'){f.p[D.id]=clampP([r1(p[0]+D.off[0]),r1(p[1]+D.off[1])]);D.moved=true;bdDraw()}
+  const now=performance.now(),go=now-(BD.rtAt||0)>40;if(go)BD.rtAt=now;
+  if(D.k==='t'){f.p[D.id]=clampP([r1(p[0]+D.off[0]),r1(p[1]+D.off[1])]);D.moved=true;bdDraw();if(go)rtSend({k:'pos',b:BD.id,fi:BD.fi,id:D.id,p:f.p[D.id]})}
   else if(D.k==='d'){const d=f.d.find(x=>x.id===D.id);if(!d)return;const dx=p[0]-D.last[0],dy=p[1]-D.last[1];if(Math.abs(dx)+Math.abs(dy)<.05)return;D.last=p;d.pts=d.pts.map(q=>[r1x(q[0]+dx),r1x(q[1]+dy)]);if(d.c)d.c=[r1x(d.c[0]+dx),r1x(d.c[1]+dy)];D.moved=true;bdDraw()}
   else if(D.k==='h'){const d=f.d.find(x=>x.id===BD.sel);if(!d)return;const a=d.pts[0],z=d.pts[d.pts.length-1];d.c=[r1x(2*p[0]-(a[0]+z[0])/2),r1x(2*p[1]-(a[1]+z[1])/2)];D.moved=true;bdDraw()}
-  else if(D.k==='n'&&BD.tmp){const q=clampP(p);if(BD.tmp.t==='pen'){const l=BD.tmp.pts[BD.tmp.pts.length-1];if(Math.hypot(q[0]-l[0],q[1]-l[1])>.6)BD.tmp.pts.push([r1x(q[0]),r1x(q[1])])}else BD.tmp.pts[1]=[r1x(q[0]),r1x(q[1])];bdDraw()}}
-function bdUp(){const D=BD.drag;if(!D)return;BD.drag=null;
+  else if(D.k==='n'&&BD.tmp){const q=clampP(p);if(BD.tmp.t==='pen'){const l=BD.tmp.pts[BD.tmp.pts.length-1];if(Math.hypot(q[0]-l[0],q[1]-l[1])>.6)BD.tmp.pts.push([r1x(q[0]),r1x(q[1])])}else BD.tmp.pts[1]=[r1x(q[0]),r1x(q[1])];bdDraw();if(go)rtSend({k:'tmp',b:BD.id,fi:BD.fi,d:BD.tmp})}}
+function bdUp(){const D=BD.drag;if(!D)return;BD.drag=null;if(D.k==='n')rtSend({k:'tmp',b:BD.id,fi:BD.fi,d:null});
   if(D.k==='n'){const d=BD.tmp;BD.tmp=null;if(d){const a=d.pts[0],z=d.pts[d.pts.length-1];const len=d.t==='pen'?d.pts.length:Math.hypot(a[0]-z[0],a[1]-z[1]);if(len>(d.t==='pen'?3:1.2)){mut(()=>{if(d.t==='pen')d.pts.push(z);else d.pts=[a,z];bdFrame().d.push(d)});BD.sel=['run','pass','drib','line'].includes(d.t)?d.id:null;bdDraw()}else bdDraw()}return}
   if(!D.moved){BD.hist.pop();bdDraw();return}
   bdSave();bdDraw()}
@@ -184,14 +185,16 @@ function freeSpot(k){const P=bdP(),f=bdFrame();const taken=Object.values(f.p);co
   for(let i=0;i<60;i++){const a=i*2.4,rr=i?R*Math.sqrt(i)*.8:0;const q=clampP([r1(base[0]+Math.cos(a)*rr),r1(base[1]+Math.sin(a)*rr)]);if(!taken.some(t=>Math.hypot(t[0]-q[0],t[1]-q[1])<R))return q}return base}
 
 /* reproducir */
-function bdPlay(){const b=BD.b;if(BD.play){cancelAnimationFrame(BD.play.raf);BD.play=null;bdRender();return}if(b.frames.length<2)return;
-  BD.sel=null;BD.play={i:0,t0:performance.now(),raf:0};BD.fi=0;bdRender();
+function bdPres(){const st=$('#bdstage');return !!(st&&(document.fullscreenElement===st||st.classList.contains('fake')))}
+function bdUI(){if(bdPres())bdDraw();else bdRender()}
+function bdPlay(remote){const b=BD.b;if(!b)return;if(BD.play){cancelAnimationFrame(BD.play.raf);BD.play=null;if(!remote)rtSend({k:'play',b:BD.id,on:false});bdUI();return}if(b.frames.length<2)return;
+  if(!remote)rtSend({k:'play',b:BD.id,on:true,speed:BD.speed});BD.sel=null;BD.play={i:0,t0:performance.now(),raf:0};BD.fi=0;bdUI();
   const dur=()=>1500/BD.speed;const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
   const step=now=>{const P=BD.play;if(!P)return;const box=$('#bdbox');if(!box){BD.play=null;return}let t=(now-P.t0)/dur();
-    if(t>=1){P.i++;P.t0=now;t=0;if(P.i>=b.frames.length-1){BD.play=null;BD.fi=b.frames.length-1;bdRender();return}}
+    if(t>=1){P.i++;P.t0=now;t=0;if(P.i>=b.frames.length-1){BD.play=null;BD.fi=b.frames.length-1;bdUI();return}}
     const A=b.frames[P.i].p,Z=b.frames[P.i+1].p,e=ease(Math.min(1,t)),pos={};
     for(const id of new Set([...Object.keys(A),...Object.keys(Z)])){const a=A[id]||Z[id],z=Z[id]||A[id];pos[id]=[a[0]+(z[0]-a[0])*e,a[1]+(z[1]-a[1])*e]}
-    box.innerHTML=bdSVG(false,pos,b.frames[P.i].d,Math.max(0,1-t*1.4).toFixed(2));P.raf=requestAnimationFrame(step)};
+    box.innerHTML=bdSVG(false,pos,b.frames[P.i].d,Math.max(0,1-t*1.4).toFixed(2));const pf=$('#bdpf');if(pf)pf.textContent=`Paso ${P.i+1} → ${P.i+2} de ${b.frames.length}`;P.raf=requestAnimationFrame(step)};
   BD.play.raf=requestAnimationFrame(step)}
 
 /* imagen */
@@ -201,9 +204,21 @@ async function bdPng(){const svg=bdSVG(true);const vb=bdViewBox();const w=Math.r
     const blob=await new Promise(r=>c.toBlob(r,'image/png'));const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=(BD.b.name||'pizarra').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+(BD.b.frames.length>1?'-paso'+(BD.fi+1):'')+'.png';document.body.appendChild(a);a.click();a.remove();toast('Imagen descargada.')}
   catch(e){toast('No se ha podido crear la imagen.')}finally{URL.revokeObjectURL(url)}}
 
+function bdRemote(m){if(!m||!m.k)return;
+  if(m.k==='full'){if(!m.b||!m.board)return;RAW[m.b]=m.board;S.boards[m.b]=m.board;
+    if(BD.id===m.b){if(BD.drag||BD.play)return;BD.b=clone(m.board);BD.dirty=false;BD.fi=Math.min(BD.fi,BD.b.frames.length-1);if(BD.sel&&!BD.b.tokens.some(t=>t.id===BD.sel)&&!bdFrame().d.some(d=>d.id===BD.sel))BD.sel=null;if(S.view==='pizarra')(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.bdside')?bdDraw():bdUI())}
+    else if(S.view==='pizarra'&&!BD.drag&&!bdPres()){const o=$(`#bd-pick option[value="${m.b}"]`);if(!o)bdRender()}return}
+  if(S.view!=='pizarra')return;
+  if(m.k==='open'){if(bdPres()&&m.b!==BD.id&&S.boards[m.b]){bdOpen(m.b,true);bdDraw()}return}
+  if(m.b!==BD.id||!BD.b)return;
+  if(m.k==='pos'){if(BD.drag&&BD.drag.id===m.id)return;const f=BD.b.frames[m.fi];if(f&&m.p){f.p[m.id]=m.p;if(m.fi===BD.fi&&!BD.play)bdDraw()}}
+  else if(m.k==='tmp'){BD.rtmp=m.d&&m.fi===BD.fi?m.d:null;if(!BD.play)bdDraw()}
+  else if(m.k==='fi'){if(BD.play)return;BD.fi=Math.max(0,Math.min(m.fi,BD.b.frames.length-1));BD.sel=null;bdUI()}
+  else if(m.k==='play'){if(m.on){if(BD.play)bdPlay(true);BD.speed=m.speed||BD.speed;bdPlay(true)}else if(BD.play)bdPlay(true)}}
+function bdPeers(){const el=$('#bdlive');if(!el)return;const n=RT.peers.filter(p=>p.v==='pizarra'&&p.b===BD.id).length;el.hidden=!n;el.innerHTML=n?`<i></i>En directo en ${n+1} pantallas`:''}
 var BACT={
-bdNew:()=>{bdFlush();const n=bdList().length+1;const id=gid('b_');const b=bdBlank('Pizarra '+n);BD.id=id;S.boards[id]=b;BD.fi=0;BD.sel=null;BD.hist=[];BD.fut=[];put(id,b);bdRender();toast('Pizarra creada con tu once más habitual.')},
-bdDup:()=>{bdFlush();const id=gid('b_');const b={...clone(BD.b),name:(BD.b.name||'Pizarra')+' (copia)',at:Date.now()};S.boards[id]=b;put(id,b);bdOpen(id);bdRender();toast('Pizarra duplicada.')},
+bdNew:()=>{bdFlush();const n=bdList().length+1;const id=gid('b_');const b=bdBlank('Pizarra '+n);BD.id=id;S.boards[id]=b;BD.fi=0;BD.sel=null;BD.hist=[];BD.fut=[];put(id,b);rtSend({k:'full',b:id,board:b});setTimeout(()=>{rtSend({k:'open',b:id});rtTrack()},0);bdRender();toast('Pizarra creada con tu once más habitual.')},
+bdDup:()=>{bdFlush();const id=gid('b_');const b={...clone(BD.b),name:(BD.b.name||'Pizarra')+' (copia)',at:Date.now()};S.boards[id]=b;put(id,b);rtSend({k:'full',b:id,board:b});bdOpen(id);bdRender();toast('Pizarra duplicada.')},
 bdDelBoard:()=>openDrawer({type:'bdDel'}),
 bdDelGo:()=>{const id=BD.id;closeDrawer();bdOpen(null);delete S.boards[id];put(id,null);bdRender();toast('Pizarra borrada.')},
 bdTool:b=>{BD.tool=b.dataset.v;BD.sel=null;$$('.tools .tl[data-v]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.v===BD.tool)));bdDraw()},
@@ -214,9 +229,11 @@ bdDel:()=>{if(!BD.sel)return;const f=bdFrame();if(BD.b.tokens.some(t=>t.id===BD.
 bdGk:()=>{const t=BD.b.tokens.find(x=>x.id===BD.sel);if(t)mut(()=>{t.gk=!t.gk})},
 bdUndo:()=>{if(!BD.hist.length)return;BD.fut.push(JSON.stringify(BD.b));BD.b=JSON.parse(BD.hist.pop());BD.sel=null;bdSave();bdRender()},
 bdRedo:()=>{if(!BD.fut.length)return;BD.hist.push(JSON.stringify(BD.b));BD.b=JSON.parse(BD.fut.pop());BD.sel=null;bdSave();bdRender()},
-bdFrame:b=>{if(BD.play)return;BD.fi=+b.dataset.v;BD.sel=null;bdRender()},
-bdAddFrame:()=>{if(BD.play)return;mut(()=>{const f=bdFrame();BD.b.frames.splice(BD.fi+1,0,{p:clone(f.p),d:[]});BD.fi++;BD.sel=null},true)},
-bdDelFrame:()=>{if(BD.b.frames.length<2)return;mut(()=>{BD.b.frames.splice(BD.fi,1);BD.fi=Math.max(0,BD.fi-1);BD.sel=null},true)},
+bdFrame:b=>{if(BD.play)return;BD.fi=+b.dataset.v;BD.sel=null;rtSend({k:'fi',b:BD.id,fi:BD.fi});bdUI()},
+bdPrev:()=>{if(BD.play||!BD.b||BD.fi<=0)return;BD.fi--;BD.sel=null;rtSend({k:'fi',b:BD.id,fi:BD.fi});bdUI()},
+bdNext:()=>{if(BD.play||!BD.b||BD.fi>=BD.b.frames.length-1)return;BD.fi++;BD.sel=null;rtSend({k:'fi',b:BD.id,fi:BD.fi});bdUI()},
+bdAddFrame:()=>{if(BD.play)return;mut(()=>{const f=bdFrame();BD.b.frames.splice(BD.fi+1,0,{p:clone(f.p),d:[]});BD.fi++;BD.sel=null},true);setTimeout(()=>rtSend({k:'fi',b:BD.id,fi:BD.fi}),120)},
+bdDelFrame:()=>{if(BD.b.frames.length<2)return;mut(()=>{BD.b.frames.splice(BD.fi,1);BD.fi=Math.max(0,BD.fi-1);BD.sel=null},true);setTimeout(()=>rtSend({k:'fi',b:BD.id,fi:BD.fi}),120)},
 bdPlay:()=>bdPlay(),
 bdRot:()=>{BD.rot=!bdRot();bdRender()},
 bdHalf:()=>{BD.half=!BD.half;bdRender()},
@@ -242,7 +259,7 @@ document.addEventListener('input',e=>{const t=e.target,k=t.dataset&&t.dataset.bd
   else if(k==='notes'){B.notes=t.value;bdSave()}
   else if(k==='num'||k==='lab'||k==='txt'){const x=k==='txt'?bdFrame().d.find(d=>d.id===BD.sel):B.tokens.find(q=>q.id===BD.sel);if(!x)return;if(!t.dataset.snap){bdSnap();t.dataset.snap='1'}x[k==='num'?'n':k==='lab'?'l':'txt']=t.value;bdSave();const box=$('#bdbox');if(box)box.innerHTML=bdSVG()}});
 document.addEventListener('change',e=>{const t=e.target,k=t.dataset&&t.dataset.bd;if(!k||!BD.b)return;const B=BD.b;
-  if(k==='pick'){bdOpen(t.value);bdRender()}
+  if(k==='pick'){bdOpen(t.value);bdRender();bdPeers()}
   else if(k==='spd')BD.speed=+t.value;
   else if(k==='swap'){const x=B.tokens.find(q=>q.id===BD.sel);if(x)mut(()=>{x.pid=t.value||null;if(x.pid)x.gk=(S.players[x.pid]||{}).line==='POR'||x.gk},true)}
   else if(k==='sys'){mut(()=>{const pick=sysSlots(t.value,B.fmt).map(()=>null);const mine=B.tokens.filter(q=>q.k==='me');const slots=sysSlots(t.value,B.fmt);const byLine=l=>mine.filter(q=>q.pid&&(S.players[q.pid]||{}).line===l);const used=new Set();
@@ -254,6 +271,7 @@ document.addEventListener('keydown',e=>{if(S.view!=='pizarra'||dr||!BD.b)return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?ACT.bdRedo():ACT.bdUndo()}
   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();ACT.bdRedo()}
   else if((e.key==='Delete'||e.key==='Backspace')&&BD.sel){e.preventDefault();ACT.bdDel()}
-  else if(e.key==='Escape'&&BD.sel){BD.sel=null;bdDraw()}});
-document.addEventListener('fullscreenchange',()=>{const st=$('#bdstage');if(st)st.classList.toggle('isfull',!!document.fullscreenElement)});
+  else if(e.key==='Escape'&&BD.sel){BD.sel=null;bdDraw()}
+  else if(bdPres()&&(e.key==='ArrowRight'||e.key==='PageDown')){e.preventDefault();ACT.bdNext()}else if(bdPres()&&(e.key==='ArrowLeft'||e.key==='PageUp')){e.preventDefault();ACT.bdPrev()}else if(bdPres()&&e.key===' '){e.preventDefault();bdPlay()}});
+document.addEventListener('fullscreenchange',()=>{const st=$('#bdstage');if(st)st.classList.toggle('isfull',!!document.fullscreenElement);if(!document.fullscreenElement&&S.view==='pizarra')bdRender()});
 window.addEventListener('beforeunload',bdFlush);

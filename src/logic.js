@@ -27,10 +27,26 @@ async function flush(key,uid,id){const q=WQ[key];
 async function loadAll(){const out=[];let from=0;
   for(;;){const {data,error}=await SB.from('docs').select('id,data').eq('user_id',uidNow()).order('id').range(from,from+999);if(error)throw error;out.push(...data.map(r=>[r.id,r.data]));if(data.length<1000)break;from+=1000}
   applyDocs(out)}
-function live(){if(CH){SB.removeChannel(CH);CH=null}const uid=uidNow();
-  CH=SB.channel('docs-'+uid).on('postgres_changes',{event:'*',schema:'public',table:'docs',filter:'user_id=eq.'+uid},p=>{
-    const id=(p.new&&p.new.id)||(p.old&&p.old.id);if(!id||(WQ[uid+'|'+id]&&WQ[uid+'|'+id].busy)||uid!==uidNow())return;
-    if(p.eventType==='DELETE')delete RAW[id];else RAW[id]=p.new.data;project();render()}).subscribe()}
+// Tiempo real: cambios de la base de datos, quién está conectado y la pizarra en directo, en un canal por cuenta.
+const RT={me:Math.random().toString(36).slice(2,10),peers:[],ok:false,t:0};
+function presMe(){return {k:RT.me,n:userName(),dev:narrow()?'móvil':'ordenador',v:S.view,b:(typeof BD!=='undefined'&&BD.id)||'',adm:!!AS,at:Date.now()}}
+function rtTrack(){if(CH&&RT.ok){clearTimeout(RT.t);RT.t=setTimeout(()=>{if(CH&&RT.ok)CH.track(presMe()).catch(()=>{})},250)}}
+function rtSend(payload){if(CH&&RT.ok)CH.send({type:'broadcast',event:'bd',payload}).catch(()=>{})}
+function live(){if(CH){SB.removeChannel(CH);CH=null}RT.ok=false;RT.peers=[];const uid=uidNow();
+  const open=priv=>{const ch=SB.channel('acc:'+uid,{config:{private:priv,presence:{key:RT.me},broadcast:{self:false}}});
+    ch.on('postgres_changes',{event:'*',schema:'public',table:'docs',filter:'user_id=eq.'+uid},p=>{
+      const id=(p.new&&p.new.id)||(p.old&&p.old.id);if(!id||(WQ[uid+'|'+id]&&WQ[uid+'|'+id].busy)||uid!==uidNow())return;
+      if(p.eventType==='DELETE')delete RAW[id];else RAW[id]=p.new.data;project();render()})
+    .on('broadcast',{event:'bd'},({payload})=>{if(uid===uidNow()&&typeof bdRemote==='function')bdRemote(payload)})
+    .on('presence',{event:'sync'},()=>{const st=ch.presenceState();RT.peers=Object.values(st).flat().filter(x=>x&&x.k&&x.k!==RT.me);renderPeers()})
+    .subscribe(st=>{if(CH!==ch)return;if(st==='SUBSCRIBED'){RT.ok=true;ch.track(presMe()).catch(()=>{})}
+      else if((st==='CHANNEL_ERROR'||st==='TIMED_OUT')&&priv){RT.ok=false;SB.removeChannel(ch);CH=open(false)}});
+    return ch};
+  CH=open(true)}
+function renderPeers(){const el=$('#peers');if(!el)return;const ps=RT.peers;if(!ps.length){el.innerHTML='';el.hidden=true;return}el.hidden=false;
+  const txt=ps.map(p=>`${p.n||'Alguien'}${p.adm?' (admin)':''} en el ${p.dev||'otro equipo'}`).join(', ');
+  el.innerHTML=`<i></i><span>${ps.length===1?'1 pantalla más':ps.length+' pantallas más'}</span>`;el.title='Conectado ahora: '+txt;el.setAttribute('aria-label','Conectado ahora: '+txt);
+  if(typeof bdPeers==='function')bdPeers()}
 async function startSession(){AS=null;S.mode='cloud';S.loaded=false;render();
   try{const {data}=await SB.rpc('is_admin');S.isAdmin=data===true}catch(e){S.isAdmin=false}
   try{await loadAll();S.note=''}catch(e){S.note='No se pueden leer tus datos ahora mismo ('+(e.message||'error')+').'}
@@ -116,7 +132,7 @@ function nfgMatches(d,pj){const out=[];let bad=0;
     if(mid){const sh=mid.querySelector('h4');const tx=sh?clean(sh.textContent):'';const m=/^(\d{1,2})\s*[-–]\s*(\d{1,2})$/.exec(tx);
       if(m){hg=+m[1];ag=+m[2]}else if(/\d/.test(tx)&&!TIME.test(tx))bad++;
       for(const e of mid.querySelectorAll('.horario,span')){const x=DRE.exec(e.textContent||'');if(x){dd=x[3]+'-'+pad(x[2])+'-'+pad(x[1]);break}}}
-    const o={j:pj??null,d:dd,h,a,hg,ag};if(dd)o.df=1;
+    const o={j:pj??null,d:dd,h,a,hg,ag};if(dd)o.df=1;if(mid&&hg!=null&&mid.querySelector('.wid2_resultado_enjuego'))o.live=1;
     if(mid){for(const e of mid.querySelectorAll('.horario')){const x=/^(\d{1,2}):(\d{2})$/.exec(clean(e.textContent||''));if(x){o.t=pad(x[1])+':'+x[2];break}}
       const ac=mid.querySelector('a[href*="CodActa="],a[href*="codacta="]');const xm=ac&&/CodActa=(\d+)/i.exec(ac.getAttribute('href')||'');if(xm)o.x=xm[1]}
     const nx=tr.nextElementSibling,ca=nx&&nx.querySelector('a[href*="NFG_VisCampos"]');if(ca){const cn=clean(ca.textContent||'');if(cn)o.c=cn.slice(0,60)}

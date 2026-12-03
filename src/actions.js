@@ -267,7 +267,7 @@ async function addActaPlayers(){const sel=dr.list.filter(x=>x.on&&clean(x.name))
 function actaInput(e){const t=e.target;if(!dr||dr.type!=='acta'||!t.dataset||!t.dataset.ak)return;const it=dr.list[+t.dataset.i];if(!it)return;
   if(t.dataset.ak==='on'){it.on=t.checked;const k=dr.list.filter(x=>x.on).length;const b=$('#acta-add');if(b){b.disabled=!k;b.textContent=k?`Añadir ${k} jugador${k>1?'es':''}`:'Elige algún jugador'}}
   else if(t.dataset.ak==='line')it.line=t.value;else it[t.dataset.ak]=t.value}
-document.addEventListener('change',e=>{const t=e.target;if(t.id==='tdate'){S.tday=t.value||today();render();return}if(t.dataset&&t.dataset.why){const s=clone(S.trainings[t.dataset.why]);if(!s)return;s.why={...(s.why||{})};if(t.value)s.why[t.dataset.p]=t.value;else delete s.why[t.dataset.p];put(t.dataset.why,s);render();return}if(t.dataset&&t.dataset.rf!=null){S.rf={...S.rf,[t.dataset.rf]:t.value};render()}});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.msort){const [k,d]=t.value.split('|');S.sort[t.dataset.msort]={k,d:+d};S.pg[t.dataset.msort]=0;render();return}if(t.id==='tdate'){S.tday=t.value||today();render();return}if(t.dataset&&t.dataset.why){const s=clone(S.trainings[t.dataset.why]);if(!s)return;s.why={...(s.why||{})};if(t.value)s.why[t.dataset.p]=t.value;else delete s.why[t.dataset.p];put(t.dataset.why,s);render();return}if(t.dataset&&t.dataset.rf!=null){S.rf={...S.rf,[t.dataset.rf]:t.value};render()}});
 document.addEventListener('submit',e=>{if(e.target.id==='gateform'){e.preventDefault();gateSubmit()}});
 const toEmail=u=>u.includes('@')?u.trim().toLowerCase():u.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9._-]+/g,'.').replace(/^\.+|\.+$/g,'')+'@usuarios.banquillo.app';
 async function gateSubmit(){const u=clean(($('#g-user')||{}).value||''),p=($('#g-pass')||{}).value||'',p2=($('#g-pass2')||{}).value;S.gateUser=u;S.gateMsg='';
@@ -341,3 +341,5 @@ window.addEventListener('beforeunload',e=>{if(dr&&dr.dirty){e.preventDefault();e
 {const v=location.hash.slice(1);if(NAMES[v])S.view=v}
 renderSide();initStore();initDesk();initSample();
 (function wait(k){if(S.loaded&&desk&&desk.childProcess){armSync();return}if(k<40)setTimeout(()=>wait(k+1),1500)})(0);
+
+matchMedia('(max-width:760px)').addEventListener('change',()=>{if(S.loaded&&!gateOn()){render();if(dr)renderDrawer()}});

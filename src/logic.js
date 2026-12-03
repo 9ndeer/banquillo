@@ -1,6 +1,7 @@
 /* ---------- guardado en el servidor (Supabase) ---------- */
 const WQ={};const DEL={};
-let RAW={},SB=null,SESSION=null,CH=null;
+let RAW={},SB=null,SESSION=null,CH=null,AS=null;
+const uidNow=()=>AS?AS.id:(SESSION&&SESSION.user.id);
 const CFG=window.BANQUILLO||{};
 function accList(){return []}
 function curNs(){return SESSION?'':null}
@@ -15,24 +16,29 @@ function setState(id,d){if(d)RAW[id]=d;else delete RAW[id];
   if(id==='cfg')S.cfg=d||{};else if(id==='league')S.league=d;else if(id.startsWith('a_')){if(d)S.actas[id]=d;else delete S.actas[id]}else{const m=id[0]==='p'?S.players:id[0]==='m'?S.matches:S.trainings;if(d)m[id]=d;else delete m[id]}}
 function putRaw(id,data){return put(id,data)}
 function put(id,data){if(!SESSION)return Promise.resolve();const d=data===null?null:clone(data);setState(id,d);return persist(id,d)}
-function persist(id,d){const q=WQ[id]||(WQ[id]={busy:null,next:undefined});q.next=d===null?DEL:d;if(!q.busy)q.busy=flush(id);return q.busy}
-async function flush(id){const q=WQ[id];
-  while(q.next!==undefined){const d=q.next;q.next=undefined;const uid=SESSION&&SESSION.user.id;if(!uid)break;
+function persist(id,d){const uid=uidNow();if(!uid)return Promise.resolve();const key=uid+'|'+id;const q=WQ[key]||(WQ[key]={busy:null,next:undefined});q.next=d===null?DEL:d;if(!q.busy)q.busy=flush(key,uid,id);return q.busy}
+async function flush(key,uid,id){const q=WQ[key];
+  while(q.next!==undefined){const d=q.next;q.next=undefined;if(!SESSION)break;
     for(let k=0;k<3;k++){const r=d===DEL?await SB.from('docs').delete().eq('user_id',uid).eq('id',id):await SB.from('docs').upsert({user_id:uid,id,data:d,updated_at:new Date().toISOString()});
       if(!r.error){if(S.saveErr){S.saveErr='';renderSide()}break}
       if(k<2){await sleep(600*(k+1));continue}
       S.saveErr=r.error.message||'error';toast('No se ha podido guardar ('+S.saveErr+'). Revisa la conexión.');renderSide()}}
   q.busy=null}
 async function loadAll(){const out=[];let from=0;
-  for(;;){const {data,error}=await SB.from('docs').select('id,data').order('id').range(from,from+999);if(error)throw error;out.push(...data.map(r=>[r.id,r.data]));if(data.length<1000)break;from+=1000}
+  for(;;){const {data,error}=await SB.from('docs').select('id,data').eq('user_id',uidNow()).order('id').range(from,from+999);if(error)throw error;out.push(...data.map(r=>[r.id,r.data]));if(data.length<1000)break;from+=1000}
   applyDocs(out)}
-function live(){if(CH){SB.removeChannel(CH);CH=null}const uid=SESSION.user.id;
+function live(){if(CH){SB.removeChannel(CH);CH=null}const uid=uidNow();
   CH=SB.channel('docs-'+uid).on('postgres_changes',{event:'*',schema:'public',table:'docs',filter:'user_id=eq.'+uid},p=>{
-    const id=(p.new&&p.new.id)||(p.old&&p.old.id);if(!id||(WQ[id]&&WQ[id].busy))return;
+    const id=(p.new&&p.new.id)||(p.old&&p.old.id);if(!id||(WQ[uid+'|'+id]&&WQ[uid+'|'+id].busy)||uid!==uidNow())return;
     if(p.eventType==='DELETE')delete RAW[id];else RAW[id]=p.new.data;project();render()}).subscribe()}
-async function startSession(){S.mode='cloud';S.loaded=false;render();
+async function startSession(){AS=null;S.mode='cloud';S.loaded=false;render();
+  try{const {data}=await SB.rpc('is_admin');S.isAdmin=data===true}catch(e){S.isAdmin=false}
   try{await loadAll();S.note=''}catch(e){S.note='No se pueden leer tus datos ahora mismo ('+(e.message||'error')+').'}
   S.loaded=true;live();renderSide();render();if(typeof armSync==='function')armSync()}
+async function switchTo(t){if(typeof SY!=='undefined'&&SY.on){toast('Espera a que termine la descarga de la liga.');return}
+  if(dr)closeDrawer();AS=t&&t.id!==SESSION.user.id?t:null;S.loaded=false;S.pg={};S.q={};S.f={};S.rf={};S.tday='';render();
+  try{await loadAll();S.note=''}catch(e){S.note='No se pueden leer los datos de esa cuenta ('+(e.message||'error')+').'}
+  S.loaded=true;live();renderSide();render();scrollTo(0,0);toast(AS?`Estás en la cuenta de ${AS.name}. Lo que cambies se guarda en su cuenta.`:'Has vuelto a tu equipo.')}
 function userName(){const u=SESSION&&SESSION.user;if(!u)return '';const m=u.user_metadata||{};return m.usuario||String(u.email||'').replace(/@usuarios\.banquillo\.app$/,'')}
 function saveLocal(){}function loadLocal(){}
 async function initStore(){
@@ -40,7 +46,7 @@ async function initStore(){
   SB=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   SB.auth.onAuthStateChange((ev,s)=>{const was=SESSION&&SESSION.user.id;SESSION=s;
     if(ev==='PASSWORD_RECOVERY'){S.gateMode='pw';render()}
-    if(!s){RAW={};project();if(CH){SB.removeChannel(CH);CH=null}S.loaded=true;renderSide();render();return}
+    if(!s){AS=null;S.isAdmin=false;S.adm=null;RAW={};project();if(CH){SB.removeChannel(CH);CH=null}S.loaded=true;renderSide();render();return}
     if(s.user.id!==was)setTimeout(startSession,0)});
   const {data}=await SB.auth.getSession();if(!data.session){S.loaded=true;renderSide();render()}}
 

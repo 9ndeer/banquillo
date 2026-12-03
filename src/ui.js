@@ -8,7 +8,7 @@ function posLabelFix(){}
 const pos=p=>{const l=LINES[p.line]||'';return l&&p.pos?l+' ('+p.pos+')':(l||p.pos||'Sin posición')};
 const short=p=>String(p.nick||String(p.name||'').split(' ')[0]||'').slice(0,11);
 
-function renderSide(){$('#teamName').textContent=cfg().team;
+function renderSide(){$('#teamName').textContent=cfg().team+(AS?' · cuenta de '+AS.name:'');
   $('#nav').innerHTML=Object.keys(NAMES).map(k=>`<button data-act="go" data-v="${k}" ${S.view===k?'aria-current="page"':''}>${ic(k)}${NAMES[k]}</button>`).join('');
   let f='';if(S.canInstall)f+=`<button class="btn pri sm" data-act="pwaInstall">${ic('dl',18)}Instalar app</button>`;
   if(SESSION)f+=`<div class="who"><span>${esc(userName())}</span><button class="btn sm ghost" data-act="logout">Cerrar sesión</button></div>`;
@@ -27,7 +27,7 @@ function renderGate(){const m=S.gateMode==='pw'?'pw':S.gateMode==='create'?'c':S
   setTimeout(()=>{const f=(m!=='pw'&&!S.gateUser)?$('#g-user'):$('#g-pass');if(f)f.focus()},30)}
 function render(){if(gateOn()){renderGate();return}if(document.body.classList.contains('locked')){document.body.classList.remove('locked');const g=$('#gate');g.innerHTML='';g.dataset.k=''}
   const a=document.activeElement,aid=a&&a.id&&$('#main').contains(a)?a.id:null,s1=a&&a.selectionStart,s2=a&&a.selectionEnd;
-  renderSide();let h='';if(S.note)h+=`<div class="hint" role="alert">${esc(S.note)}</div>`;
+  renderSide();let h='';if(AS)h+=`<div class="asbar" role="status"><span>Estás en la cuenta de <b>${esc(AS.name)}</b>. Lo que cambies se guarda en su cuenta.</span><button class="btn sm pri" data-act="asExit">Volver a mi equipo</button></div>`;if(S.note)h+=`<div class="hint" role="alert">${esc(S.note)}</div>`;
   h+=VIEWS[S.view]();const ent=S.view!==S.lastView;S.lastView=S.view;$('#main').innerHTML=`<div class="page" ${ent?'data-enter':''}>${h}</div>`;fixInputs($('#main'));
   if(aid){const n=document.getElementById(aid);if(n){n.focus();try{if(s1!=null)n.setSelectionRange(s1,s2)}catch(e){}}}}
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3800)}
@@ -164,9 +164,10 @@ liga(){if(S.lt==='calendario')S.lt='tabla';const c=cfg(),L=leagueData(),pages=(S
 
 ajustes(){const c=cfg();const sec=(id,t,body,cls='')=>`<section class="frame setsec ${cls}" id="${id}"><div class="fh"><h2>${t}</h2></div><div class="fb">${body}</div></section>`;
   let h=ph('Ajustes','Datos del equipo, tu cuenta, copias de seguridad e instalar la app.');
-  h+=`<div class="setgrid"><nav class="setnav" aria-label="Secciones de ajustes">${[['s-equipo','Equipo'],['s-acceso','Cuenta'],['s-copias','Copias de seguridad'],['s-app','Instalar la app'],['s-peligro','Zona de peligro']].map(([i,t])=>`<a href="#${i}" data-act="jump" data-v="${i}">${t}</a>`).join('')}</nav><div>`;
+  h+=`<div class="setgrid"><nav class="setnav" aria-label="Secciones de ajustes">${[['s-equipo','Equipo'],['s-acceso','Cuenta'],...(S.isAdmin?[['s-cuentas','Cuentas']]:[]),['s-copias','Copias de seguridad'],['s-app','Instalar la app'],['s-peligro','Zona de peligro']].map(([i,t])=>`<a href="#${i}" data-act="jump" data-v="${i}">${t}</a>`).join('')}</nav><div>`;
   h+=sec('s-equipo','Equipo',`<p>Se usan en toda la app y en el reparto de minutos.</p><div class="grid2"><div class="field"><label for="c-team">Nombre del equipo</label><input type="text" id="c-team" value="${esc(c.team)}"></div><div class="field"><label for="c-season">Temporada</label><input type="text" id="c-season" value="${esc(c.season)}"></div></div><div class="grid2"><div class="field"><label for="c-format">Modalidad</label><select id="c-format">${[[11,'Fútbol 11'],[8,'Fútbol 8'],[7,'Fútbol 7']].map(([v,t])=>`<option value="${v}" ${+c.format===v?'selected':''}>${t}</option>`).join('')}</select></div><div class="field"><label for="c-dur">Duración del partido en minutos</label><input type="number" id="c-dur" min="10" max="120" value="${esc(c.dur)}"></div></div><div class="field"><label for="c-fvf">Cómo aparece tu equipo en la FVF</label><input type="text" id="c-fvf" value="${esc(c.fvfTeam)}" placeholder="Por ejemplo: RETUERTO"><span class="help">Basta con una parte del nombre. Sirve para resaltarlo en la liga y rellenar partidos desde ella.</span></div><button class="btn pri" data-act="saveCfg">Guardar cambios</button>`);
   h+=sec('s-acceso','Cuenta',`<p>Has entrado como <b>${esc(userName())}</b>. Tus datos se guardan en tu cuenta y los ves en cualquier ordenador o móvil donde entres.</p><div class="acts"><button class="btn" data-act="pwChange">Cambiar contraseña</button><button class="btn" data-act="logout">Cerrar sesión</button></div>`);
+  if(S.isAdmin)h+=sec('s-cuentas','Cuentas',admPanel());
   h+=sec('s-copias','Copias de seguridad',`<p>${S.mode==='cloud'?'Tus datos se guardan en tu cuenta de Banquillo. Aun así, saca una copia de vez en cuando.':'Ahora mismo los datos se guardan solo en este equipo. Saca copias a menudo.'}</p><div class="acts"><button class="btn pri" data-act="export">Descargar copia</button><button class="btn" data-act="import">Importar una copia</button></div>`);
   h+=sec('s-app','Instalar la app',`<p class="meta" style="margin-bottom:8px">Banquillo web 1.0</p><p>Puedes tenerla como una app más en el ordenador o en el móvil, sin barra del navegador.</p>${S.canInstall?'<button class="btn pri" data-act="pwaInstall">Instalar Banquillo</button>':'<p class="help">En Chrome o Edge: icono de instalar a la derecha de la barra de direcciones. En iPhone: Compartir › Añadir a pantalla de inicio. En Android: menú › Instalar app.</p>'}`);
   const n=Object.keys(allDocs()).length;
@@ -174,6 +175,14 @@ ajustes(){const c=cfg();const sec=(id,t,body,cls='')=>`<section class="frame set
   return h+`</div></div>`}
 };
 
+function admPanel(){const A=S.adm;if(!A){setTimeout(()=>ACT.admLoad(),0);return '<p class="muted">Cargando las cuentas…</p>'}
+  let h=`<p>Eres administrador: ves todas las cuentas, puedes entrar en su equipo, cambiarles la contraseña o crear cuentas nuevas para otros entrenadores.</p><div class="acts" style="margin-bottom:16px"><button class="btn pri" data-act="admNew">Crear cuenta</button><button class="btn" data-act="admLoad">Actualizar</button></div>`;
+  if(A.err)h+=`<p class="err" role="alert" style="margin-bottom:12px">${esc(A.err)}</p>`;if(A.busy)h+=`<p class="meta" style="margin-bottom:12px">${esc(A.busy)}</p>`;
+  const st=u=>[u.p?`${u.p} jugador${u.p===1?'':'es'}`:'',u.m?`${u.m} partido${u.m===1?'':'s'}`:'',u.t?`${u.t} entreno${u.t===1?'':'s'}`:'',u.a?`${u.a} acta${u.a===1?'':'s'}`:''].filter(Boolean).join(' · ')||'Sin datos todavía';
+  h+=`<ul class="accs">${(A.list||[]).map(u=>{const me=u.id===A.me,here=AS?AS.id===u.id:me;
+    return `<li class="${here?'here':''}"><div class="ai"><b>${esc(u.name)}</b>${u.admin?'<span class="tag">Administrador</span>':''}${me?'<span class="tag">Tú</span>':''}<div class="sec">${esc(u.team||'Sin nombre de equipo')}${u.email?' · '+esc(u.email):''}</div><div class="meta">${st(u)} · ${u.last?'último acceso '+esc(fd(u.last.slice(0,10))):'nunca ha entrado'}</div></div>
+    <div class="acts">${here?'<span class="meta">Estás aquí</span>':`<button class="btn sm pri" data-act="admOpen" data-id="${u.id}">${me?'Volver a mi equipo':'Abrir su equipo'}</button>`}${me?'':`<button class="btn sm" data-act="admPw" data-id="${u.id}">Contraseña</button><button class="btn sm" data-act="admRole" data-id="${u.id}">${u.admin?'Quitar admin':'Hacer admin'}</button><button class="btn sm dang" data-act="admDel" data-id="${u.id}">Borrar</button>`}</div></li>`}).join('')}</ul>`;
+  return h}
 function syncPanel(pages,can){const base=lgBase()||calURL();if(!base)return '';const cal=lgCal(),td=today(),sy=(S.league&&S.league.sync)||{};
   const have=new Set(pages.filter(p=>p.j!=null&&p.ms&&p.ms.length).map(p=>p.j));const played=cal.filter(c=>c.d<=td);const need=cal.length?jNeeded():[];const nx=cal.find(c=>c.d>td);const ncl=cal.length&&clNeeded();
   let msg,btn='';
@@ -246,6 +255,9 @@ const segH=(name,opts,val,attr)=>`<div class="seg" role="group">${Object.entries
 const confirmBox=(text,act,label)=>`<div class="confirm" role="alert"><span>${text}</span><div class="acts"><button class="btn dangf" data-act="${act}">${label}</button><button class="btn" data-act="noConfirm">Cancelar</button></div></div>`;
 
 const DRAWERS={
+admPw(){return {t:'Contraseña de '+esc(dr.name),s:'Pon una contraseña nueva y pásasela al entrenador. Luego la puede cambiar él en Ajustes.',b:`<div class="field"><label for="ap-1">Contraseña nueva</label><input type="text" id="ap-1" autocomplete="off" autocapitalize="none" spellcheck="false"><span class="help">Mínimo 6 caracteres. Se ve mientras la escribes para que puedas copiarla.</span></div>${dr.err?`<p class="err" role="alert">${esc(dr.err)}</p>`:''}`,f:`<div class="acts"><button class="btn pri" data-act="admPwSave" ${dr.busy?'disabled':''}>${dr.busy?'Guardando…':'Guardar contraseña'}</button><button class="btn" data-act="close">Cancelar</button></div>`}},
+admNew(){return {t:'Crear cuenta',s:'Para otro entrenador. Entra con este usuario y contraseña, y empieza con su equipo vacío.',b:`<div class="field"><label for="an-u">Usuario o correo</label><input type="text" id="an-u" autocomplete="off" autocapitalize="none" spellcheck="false"></div><div class="field"><label for="an-p">Contraseña</label><input type="text" id="an-p" autocomplete="off" autocapitalize="none" spellcheck="false"><span class="help">Mínimo 6 caracteres.</span></div>${dr.err?`<p class="err" role="alert">${esc(dr.err)}</p>`:''}`,f:`<div class="acts"><button class="btn pri" data-act="admNewSave" ${dr.busy?'disabled':''}>${dr.busy?'Creando…':'Crear cuenta'}</button><button class="btn" data-act="close">Cancelar</button></div>`}},
+admDel(){return {t:'Borrar la cuenta de '+esc(dr.name),b:`<p>Se borran la cuenta y todos sus datos: jugadores, partidos, entrenos, liga y actas. No se puede deshacer.</p>${dr.err?`<p class="err" role="alert" style="margin-top:12px">${esc(dr.err)}</p>`:''}`,f:`<div class="confirm" role="alert"><span>¿Borrar la cuenta de ${esc(dr.name)} y todos sus datos?</span><div class="acts"><button class="btn dangf" data-act="admDelGo" ${dr.busy?'disabled':''}>${dr.busy?'Borrando…':'Borrar cuenta'}</button><button class="btn" data-act="close">Cancelar</button></div></div>`}},
 player(){const p=S.players[dr.id];if(!p)return {t:'Jugador',b:'<p class="muted">Este jugador ya no existe.</p>'};const id=dr.id;
   const ms=matches('all'),s=pstats(id,ms),a=attend(id);const log=ms.filter(m=>m.lineup&&m.lineup[id]&&m.lineup[id].c);
   const bits=[pos(p)];if(p.foot)bits.push(p.foot.toLowerCase());if(p.year)bits.push('nacido en '+p.year);

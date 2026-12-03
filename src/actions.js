@@ -62,6 +62,8 @@ gateForgot:()=>{S.gateMode='forgot';S.gateErr='';S.gateMsg='';render()},
 gateBack:()=>{S.gateMode='';S.gateErr='';S.gateMsg='';render()},
 logout:()=>{if(dr)closeDrawer();clearTimeout(SY.timer);SY.stop=true;if(SY.wake)SY.wake();S.gateMode='';S.gateErr='';S.gateMsg='';S.view='plantilla';SB&&SB.auth.signOut()},
 asExit:()=>switchTo(null),
+fvfDiag:async()=>{S.fvfd={busy:true};render();try{S.fvfd=await api('/api/admin',{action:'fvf'})}catch(e){S.fvfd={err:e.message}}render()},
+fvfResume:async()=>{try{await api('/api/admin',{action:'fvfResume'});toast('Pausa quitada. Ojo: si la FVF sigue bloqueando, vuelve a frenar.');ACT.fvfDiag()}catch(e){toast(e.message)}},
 admLoad:async()=>{S.adm={...(S.adm||{}),busy:'Cargando las cuentas…',err:''};if(S.view==='ajustes')render();
   try{const r=await api('/api/admin',{action:'list'});S.adm={list:r.users,me:r.me}}catch(e){S.adm={...(S.adm||{}),busy:'',err:e.message,list:(S.adm&&S.adm.list)||[]}}if(S.view==='ajustes')render()},
 admOpen:b=>{const u=(S.adm.list||[]).find(x=>x.id===b.dataset.id);if(u)switchTo(u.id===S.adm.me?null:{id:u.id,name:u.name})},
@@ -203,7 +205,7 @@ function liveWin(){const td=today(),now=new Date(),nm=now.getHours()*60+now.getM
     const ts=ms.map(m=>m.t).filter(Boolean).map(t=>{const [h,mi]=t.split(':').map(Number);return h*60+mi});const a=ts.length?Math.min(...ts)-5:9*60,z=ts.length?Math.max(...ts)+140:22*60;
     if(nm>=a&&nm<=z)out.push(p.j)}
   return out}
-function liveNeeded(){const pages=(S.league&&S.league.pages)||[];return liveWin().filter(j=>{const p=pages.find(p=>p.j===j&&p.ms&&p.ms.length);return Date.now()-((p&&p.jat)||0)>5*60e3})}
+function liveNeeded(){const pages=(S.league&&S.league.pages)||[];return liveWin().filter(j=>{const p=pages.find(p=>p.j===j&&p.ms&&p.ms.length);return Date.now()-((p&&p.jat)||0)>28*60e3})}
 function nextNeeded(){const cal=lgCal(),td=today(),pages=(S.league&&S.league.pages)||[];const out=[];if(!cfg().fvfTeam)return out;
   for(const c of cal){const days=(new Date(c.d)-new Date(td))/864e5;if(days<0||days>8)continue;const p=pages.find(p=>p.j===c.j&&p.ms&&p.ms.length);const my=p&&p.ms.find(m=>isMe(m.h)||isMe(m.a));
     if(p&&!my)continue;if(my&&my.hg!=null)continue;const age=Date.now()-((p&&p.jat)||0);
@@ -267,8 +269,8 @@ async function syncLeague(auto,full){if(SY.on)return;
     await saveLeague({sync:null});const nm=await syncMyMatches();const na=await fillFromActas();
     if(goal)toast(goal);else if(!auto||got||nm||na)toast((got?`Liga al día con ${n} ${n===1?'petición':'peticiones'} a la FVF: ${got} jornada${got>1?'s':''} nueva${got>1?'s':''}${viaCal?' (desde el calendario)':''}.`:n?`Liga al día con ${n} ${n===1?'petición':'peticiones'} a la FVF.`:'Ya tenías todo lo jugado. No he hecho ninguna petición.')+(nm?` ${nm} partido${nm>1?'s':''} actualizado${nm>1?'s':''} en Partidos.`:'')+(na?` ${na} convocatoria${na>1?'s':''} rellenada${na>1?'s':''} con las actas.`:''))}
   catch(e){if(e.stop){if(!SY.quiet)toast('Descarga parada. Lo que ya se había bajado queda guardado.')}
-    else if(e.block){const delay=Math.min(120,((sy0.delay||15)*2));const until=Date.now()+delay*60e3;await saveLeague({sync:{until,delay,pend:true}});armSync();
-      if(!auto)toast(`La FVF ha frenado las descargas. Lo bajado queda guardado y sigo yo sola a las ${hhmm(until)}.`)}
+    else if(e.block){const delay=Math.min(120,((sy0.delay||15)*2));const until=e.retry&&e.retry>Date.now()?Math.max(e.retry+20e3,Date.now()+60e3):Date.now()+delay*60e3;await saveLeague({sync:{until,delay,pend:true}});armSync();
+      if(!auto)toast(`${e.reason==='limit'?'Banquillo frena un poco para que la FVF no bloquee.':e.reason==='timeout'?'La FVF no responde ahora mismo.':'La FVF ha frenado las descargas.'} Lo bajado queda guardado y sigo yo sola a las ${hhmm(until)}.`)}
     else toast('No se ha podido descargar: '+(e.message||e))}
   finally{SY.on=false;SY.wake=null;SY.quiet=false;S.busy='';render()}}
 function armSync(){clearTimeout(SY.timer);const sy=(S.league&&S.league.sync)||{};if(!sy.pend||!sy.until)return;
@@ -379,6 +381,7 @@ async function onOpen(){try{const na=await fillFromActas();if(na){render();toast
 // Actualización automática: lo que falte en cuanto se puede y el calendario entero cada FULL_H horas.
 const FULL_H=6;const AUTO={timer:null,last:0};
 function autoNext(){const L=S.league||{};if(!(calURL()||lgBase()))return null;const sy=L.sync||{};if(sy.until&&sy.until>Date.now())return sy.until;
+  const lw=liveWin();if(lw.length){const pg=L.pages||[];return Math.max(Date.now(),Math.min(...lw.map(j=>((pg.find(p=>p.j===j&&p.ms&&p.ms.length)||{}).jat||0)+28*60e3)))}
   const need=!lgCal().length||jNeeded().length||nextNeeded().length||calMissing();const full=(L.calAt||0)+FULL_H*3600e3;
   return need?Math.max(Date.now(),AUTO.last+15*60e3):Math.max(full,AUTO.last+15*60e3)}
 function autoTick(){clearTimeout(AUTO.timer);const lw=S.league?liveWin().length:0;AUTO.timer=setTimeout(autoTick,lw?60e3:5*60e3);

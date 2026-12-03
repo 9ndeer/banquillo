@@ -1,5 +1,6 @@
 // Administración de cuentas. Solo para usuarios que estén en la tabla public.admins.
 import { admin, userFrom, send } from './_lib.js';
+import { getState, saveState, hitsIn } from './_fvfstate.js';
 
 const SUF = '@usuarios.banquillo.app';
 const toEmail = u => u.includes('@') ? u.trim().toLowerCase()
@@ -56,6 +57,14 @@ export default async function handler(req, res) {
         users: users.map(u => ({ id: u.id, name: nameOf(u), email: u.email.endsWith(SUF) ? '' : u.email, created: u.created_at, last: u.last_sign_in_at || null, admin: admins.has(u.id), ...(per[u.id] || { p: 0, m: 0, t: 0, a: 0 }) }))
           .sort((x, y) => (y.admin - x.admin) || x.name.localeCompare(y.name, 'es'))
       });
+    }
+    if (b.action === 'fvf') {
+      const st = await getState();
+      return send(res, 200, { now: Date.now(), until: st.until || 0, h1: hitsIn(st, 3600e3), h24: hitsIn(st, 24 * 3600e3), blocks: (st.blocks || []).slice(-8).reverse(), cookie: !!st.cookie });
+    }
+    if (b.action === 'fvfResume') {
+      const st = await getState(); st.until = 0; await saveState(st);
+      return send(res, 200, { ok: true });
     }
     if (b.action === 'create') {
       const u = String(b.user || '').trim(), pw = String(b.password || '');

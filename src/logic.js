@@ -319,12 +319,12 @@ function decode(b,ct){let cs=(/charset=([\w-]+)/i.exec(ct||'')||[])[1];
 async function api(path,body){const t=SESSION&&SESSION.access_token;
   const r=await fetch(path,{method:body?'POST':'GET',headers:{'content-type':'application/json',...(t?{authorization:'Bearer '+t}:{})},body:body?JSON.stringify(body):undefined});
   let j=null;try{j=await r.json()}catch(e){}
-  if(!r.ok){const e=new Error((j&&j.error)||('El servidor respondió '+r.status));if(j&&j.block)e.block=true;if(r.status===429&&j&&j.code)e.code=j.code;throw e}return j}
+  if(!r.ok){const e=new Error((j&&j.error)||('El servidor respondió '+r.status));if(j&&j.block)e.block=true;if(j&&j.retry)e.retry=j.retry;if(j&&j.reason)e.reason=j.reason;if(r.status===429&&j&&j.code)e.code=j.code;throw e}return j}
 async function ensureFull(){return !!SESSION}
 const blk=m=>Object.assign(new Error(m),{block:true});
 const hhmm=t=>new Date(t).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
 async function fetchPage(url){const r=await fetchRaw(url);return r.html}
-async function fetchRaw(url,how,ref){let j;try{j=await api('/api/fvf',{url,ref})}catch(e){if(e.block)throw e;if(/Failed to fetch|NetworkError/i.test(e.message))throw blk('NET');throw e}
+async function fetchRaw(url,how,ref){let j;for(let k=0;;k++){try{j=await api('/api/fvf',{url,ref});break}catch(e){if(e.reason==='busy'&&k<4){await sleep(Math.min(30e3,Math.max(2e3,(e.retry||0)-Date.now()+500)));continue}if(e.block)throw e;if(/Failed to fetch|NetworkError/i.test(e.message))throw blk('NET');throw e}}
   if(!j||!j.html)throw blk('EMPTY');return {html:j.html,code:String(j.code||200),ct:'text/html',bytes:new TextEncoder().encode(j.html),cached:!!j.cached}}
 async function saveDebug(name){console.warn('Banquillo: página que no se ha podido leer:',name);return null}
 async function initDesk(){desk={web:true,childProcess:{},permissions:{state:async()=>SESSION?'granted':'prompt'}};S.desk='web'}

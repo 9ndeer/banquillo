@@ -57,7 +57,7 @@ lmatch:b=>{openDrawer({type:'lmatch',k:b.dataset.k,busy:''})},
 lActa:async()=>{const L=leagueData();const m=L&&L.all.find(z=>mkey(z)===dr.k);if(!m)return;let x=m.x;if(!x){dr.busy='Buscando el acta en la página de la jornada…';renderDrawer();try{x=await ensureActaCode(m)}catch(e){dr.busy='';renderDrawer();toast(e.block?'La FVF no ha respondido. Prueba en un rato.':'No se ha podido buscar el acta.');return}if(!x){dr.busy='';renderDrawer();toast('Este partido no tiene acta en la FVF.');return}await nap(GAP())}loadActa(x,m)},
 mActa:b=>fillMatchFromActa(b.dataset.id),
 rfClear:()=>{S.rf={...S.rf,j:'',t:''};render()},
-gateNew:()=>{S.gateMode='create';S.gateErr='';S.gateMsg='';render()},
+
 gateForgot:()=>{S.gateMode='forgot';S.gateErr='';S.gateMsg='';render()},
 gateBack:()=>{S.gateMode='';S.gateErr='';S.gateMsg='';render()},
 logout:()=>{if(dr)closeDrawer();clearTimeout(SY.timer);SY.stop=true;if(SY.wake)SY.wake();S.gateMode='';S.gateErr='';S.gateMsg='';S.view='plantilla';SB&&SB.auth.signOut()},
@@ -302,15 +302,9 @@ async function gateSubmit(){const u=clean(($('#g-user')||{}).value||''),p=($('#g
   try{
   if(m==='pw'){if(p.length<6)return err('La contraseña tiene que tener al menos 6 caracteres.');if(p!==p2)return err('Las dos contraseñas no coinciden.');
     const {error}=await SB.auth.updateUser({password:p});if(error)return err('No se ha podido cambiar: '+error.message);S.gateMode='';S.gateErr='';toast('Contraseña cambiada.');render();return}
-  if(m==='forgot'){if(!/@/.test(u))return err('Escribe el correo con el que te registraste. Si usas un nombre de usuario, pide al administrador que te cambie la contraseña desde Supabase.');
+  if(m==='forgot'){if(!/@/.test(u))return err('Escribe el correo con el que te registraste. Si entras con un nombre de usuario, pide al administrador que te ponga una contraseña nueva.');
     const {error}=await SB.auth.resetPasswordForEmail(u.trim(),{redirectTo:location.origin});if(error)return err(error.message);S.gateErr='';S.gateMsg='Si el correo existe, te llegará un enlace para poner una contraseña nueva.';render();return}
   if(!u||!p)return err('Escribe tu usuario y tu contraseña.');
-  if(m==='create'){if(!u.includes('@')&&!/^[\p{L}\p{N}._ -]{2,30}$/u.test(u))return err('El usuario puede tener letras, números, puntos y guiones (de 2 a 30).');
-    if(p.length<6)return err('La contraseña tiene que tener al menos 6 caracteres.');if(p!==p2)return err('Las dos contraseñas no coinciden.');
-    const {data,error}=await SB.auth.signUp({email:toEmail(u),password:p,options:{data:{usuario:u.includes('@')?'':u},emailRedirectTo:location.origin}});
-    if(error)return err(/registered|exists/i.test(error.message)?'Ese usuario ya existe. Elige otro o entra con él.':/password/i.test(error.message)?'Esa contraseña no vale: '+error.message:'No se ha podido crear la cuenta: '+error.message);
-    if(!data.session){S.gateMode='';S.gateErr='';S.gateMsg=u.includes('@')?'Te hemos mandado un correo para confirmar la cuenta. Ábrelo y después entra.':'Cuenta creada, pero el servidor pide confirmar el correo. El administrador tiene que desactivar “Confirm email” en Supabase.';render();return}
-    S.gateMode='';S.gateErr='';S.gateUser='';toast(`Cuenta ${u} creada. Empieza poniendo tu equipo en Ajustes.`);return}
   const {error}=await SB.auth.signInWithPassword({email:toEmail(u),password:p});
   if(error)return err(/confirm/i.test(error.message)?'Tienes que confirmar el correo antes de entrar.':'Usuario o contraseña incorrectos.');
   S.gateErr='';S.gateUser='';S.gateMode=''}

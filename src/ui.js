@@ -15,7 +15,7 @@ function renderSide(){$('#teamName').textContent=cfg().team+(AS?' · cuenta de '
   f+=`<div class="sync"><i class="${SESSION&&!S.saveErr?'':'off'}"></i><span>${!SESSION?'Sin sesión':S.saveErr?'Sin guardar: revisa la conexión':'Guardado en tu cuenta'}</span></div>`;
   $('#sidefoot').innerHTML=f}
 function gateOn(){return S.loaded&&(!SESSION||S.gateMode==='pw')}
-function renderGate(){const m=S.gateMode==='pw'?'pw':S.gateMode==='create'?'c':S.gateMode==='forgot'?'f':'l';const key=m+'|'+(S.gateErr||'')+'|'+(S.gateMsg||'');document.body.classList.add('locked');const g=$('#gate');if(g.dataset.k===key)return;g.dataset.k=key;
+function renderGate(){const m=S.gateMode==='pw'?'pw':S.gateMode==='forgot'?'f':'l';const key=m+'|'+(S.gateErr||'')+'|'+(S.gateMsg||'');document.body.classList.add('locked');const g=$('#gate');if(g.dataset.k===key)return;g.dataset.k=key;
   const t={l:['Entra en tu equipo','Tu plantilla, tus partidos, tus entrenos y tu liga.'],c:['Crea tu cuenta','Cada entrenador tiene su cuenta con sus propios datos. Puedes usar un nombre de usuario o tu correo.'],pw:['Pon una contraseña nueva',SESSION?'Cuenta '+userName():''],f:['Recuperar la contraseña','Te mandamos un correo para cambiarla. Solo funciona si te registraste con correo.']}[m];
   g.innerHTML=`<form class="gate" id="gateform" novalidate><div class="gbrand"><b>Banquillo</b></div><div><h1>${t[0]}</h1><p>${esc(t[1])}</p></div>
   ${m!=='pw'?`<div class="field"><label for="g-user">${m==='f'?'Correo':'Usuario o correo'}</label><input id="g-user" type="${m==='f'?'email':'text'}" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(S.gateUser||'')}"></div>`:''}
@@ -23,7 +23,7 @@ function renderGate(){const m=S.gateMode==='pw'?'pw':S.gateMode==='create'?'c':S
   ${m==='c'||m==='pw'?'<div class="field"><label for="g-pass2">Repite la contraseña</label><input id="g-pass2" type="password" autocomplete="new-password"></div>':''}
   ${S.gateErr?`<p class="err" role="alert">${esc(S.gateErr)}</p>`:''}${S.gateMsg?`<p class="ok" role="status">${esc(S.gateMsg)}</p>`:''}
   <button class="btn pri" type="submit">${m==='l'?'Entrar':m==='pw'?'Guardar contraseña':m==='f'?'Mandar el correo':'Crear cuenta y entrar'}</button>
-  ${m==='l'?'<button class="btn ghost" type="button" data-act="gateNew">Crear una cuenta</button><button class="btn ghost" type="button" data-act="gateForgot">He olvidado la contraseña</button>':m==='pw'&&SESSION?'<button class="btn ghost" type="button" data-act="gateBack">Volver</button>':'<button class="btn ghost" type="button" data-act="gateBack">Ya tengo cuenta</button>'}</form>`;
+  ${m==='l'?'<button class="btn ghost" type="button" data-act="gateForgot">He olvidado la contraseña</button><p class="help" style="text-align:center">¿No tienes cuenta? Pídesela al administrador del club.</p>':m==='pw'&&SESSION?'<button class="btn ghost" type="button" data-act="gateBack">Volver</button>':'<button class="btn ghost" type="button" data-act="gateBack">Ya tengo cuenta</button>'}</form>`;
   setTimeout(()=>{const f=(m!=='pw'&&!S.gateUser)?$('#g-user'):$('#g-pass');if(f)f.focus()},30)}
 function render(){if(gateOn()){renderGate();return}if(document.body.classList.contains('locked')){document.body.classList.remove('locked');const g=$('#gate');g.innerHTML='';g.dataset.k=''}
   const a=document.activeElement,aid=a&&a.id&&$('#main').contains(a)?a.id:null,s1=a&&a.selectionStart,s2=a&&a.selectionEnd;

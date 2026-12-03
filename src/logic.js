@@ -35,10 +35,10 @@ async function startSession(){AS=null;S.mode='cloud';S.loaded=false;render();
   try{const {data}=await SB.rpc('is_admin');S.isAdmin=data===true}catch(e){S.isAdmin=false}
   try{await loadAll();S.note=''}catch(e){S.note='No se pueden leer tus datos ahora mismo ('+(e.message||'error')+').'}
   S.loaded=true;live();renderSide();render();if(typeof armSync==='function')armSync()}
-async function switchTo(t){if(typeof SY!=='undefined'&&SY.on){toast('Espera a que termine la descarga de la liga.');return}
+async function switchTo(t){if(typeof SY!=='undefined'&&SY.on){SY.quiet=true;SY.stop=true;if(SY.wake)SY.wake();for(let i=0;i<150&&SY.on;i++)await sleep(200)}
   if(dr)closeDrawer();AS=t&&t.id!==SESSION.user.id?t:null;S.loaded=false;S.pg={};S.q={};S.f={};S.rf={};S.tday='';render();
   try{await loadAll();S.note=''}catch(e){S.note='No se pueden leer los datos de esa cuenta ('+(e.message||'error')+').'}
-  S.loaded=true;live();renderSide();render();scrollTo(0,0);toast(AS?`Estás en la cuenta de ${AS.name}. Lo que cambies se guarda en su cuenta.`:'Has vuelto a tu equipo.')}
+  S.loaded=true;live();renderSide();render();scrollTo(0,0);toast(AS?`Estás en la cuenta de ${AS.name}. Lo que cambies se guarda en su cuenta.`:'Has vuelto a tu equipo.');if(typeof autoTick==='function'){AUTO.last=0;autoTick()}}
 function userName(){const u=SESSION&&SESSION.user;if(!u)return '';const m=u.user_metadata||{};return m.usuario||String(u.email||'').replace(/@usuarios\.banquillo\.app$/,'')}
 function saveLocal(){}function loadLocal(){}
 async function initStore(){

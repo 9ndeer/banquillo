@@ -139,7 +139,8 @@ liga(){if(S.lt==='calendario')S.lt='tabla';const c=cfg(),L=leagueData(),pages=(S
   const T=L?(cj&&cj<lastJ?computeTable(cut(cj)):L.table):[];const prev=L&&cj>1?computeTable(cut(cj-1)).map(t=>norm(t.name)):null;
   const mv=(t,i)=>{if(!prev)return '';const k=prev.indexOf(norm(t.name));if(k<0||k===i)return '';const d=k-i;return `<span class="mv ${d>0?'up':'dn'}" title="${d>0?'Sube':'Baja'} ${Math.abs(d)} respecto a la jornada anterior">${d>0?'▲':'▼'}${Math.abs(d)}</span>`};
   let h=ph('Liga FVF','Clasificación, resultados y récords de toda tu liga, leídos de la web de la Federación Vizcaína de Fútbol.',T.length?`<button class="btn out" data-act="copyTable">${ic('copy',18)}Copiar clasificación</button>`:'');
-  h+=`<div class="srcbar"><label class="vh" for="fvfurl">Enlace de la FVF</label><input type="url" id="fvfurl" data-bind="url" value="${esc(S.url)}" placeholder="Pega el enlace del calendario (Egutegiak) o de los resultados de tu grupo…"><button class="btn pri" data-act="fetch" ${S.busy?'disabled':''}>Descargar liga</button><button class="btn" data-act="importPages">Importar páginas</button></div>`;
+  const hasLg=!!(calURL()||lgBase());const sb=`<div class="srcbar"><label class="vh" for="fvfurl">Enlace de la FVF</label><input type="url" id="fvfurl" data-bind="url" value="${esc(S.url)}" placeholder="Pega el enlace del calendario (Egutegiak) o de los resultados de tu grupo…"><button class="btn pri" data-act="fetch" ${S.busy?'disabled':''}>${hasLg?'Cambiar de liga':'Empezar'}</button><button class="btn" data-act="importPages">Importar páginas</button></div>`;
+  h+=hasLg&&!S.newLeague?`<details class="chg"${S.url?' open':''}><summary>Cambiar de liga o importar páginas</summary>${sb}</details>`:sb;
   if(!can)h+=`<p class="hint">La descarga directa funciona en la app instalada. Desde aquí puedes importar las páginas que guardes en el navegador con Ctrl+S.</p>`;
   else if(S.perm==='denied')h+=`<p class="hint">La app necesita permiso para usar tu PC y descargar. <button class="btn sm" data-act="perms">Revisar permisos</button></p>`;
   h+=`<p class="status" id="busy" role="status">${esc(S.busy)}</p>`;
@@ -185,12 +186,12 @@ function admPanel(){const A=S.adm;if(!A){setTimeout(()=>ACT.admLoad(),0);return 
   return h}
 function syncPanel(pages,can){const base=lgBase()||calURL();if(!base)return '';const cal=lgCal(),td=today(),sy=(S.league&&S.league.sync)||{};
   const have=new Set(pages.filter(p=>p.j!=null&&p.ms&&p.ms.length).map(p=>p.j));const played=cal.filter(c=>c.d<=td);const need=cal.length?jNeeded():[];const nx=cal.find(c=>c.d>td);const ncl=cal.length&&clNeeded();
-  let msg,btn='';
-  if(SY.on){msg='Descargando con calma: una página cada 25 a 40 segundos, para que la FVF no corte. Puedes seguir usando la app.';btn=`<button class="btn sm" data-act="syncStop">Parar</button>`}
-  else if(sy.until&&sy.until>Date.now()){msg=`La FVF ha frenado las descargas. Lo bajado está guardado y sigo yo sola a las ${hhmm(sy.until)} si la app está abierta. Si quieres, puedes seguir ya.`;btn=`<button class="btn sm pri" data-act="syncNow">Seguir ahora</button>`}
-  else if(!cal.length){msg='Falta leer el calendario de la liga.';btn=`<button class="btn sm pri" data-act="sync">Descargar liga</button>`}
-  else if(need.length){msg=`Te faltan ${need.length} de las ${played.length} jornadas jugadas.`;btn=`<button class="btn sm pri" data-act="sync">Descargar lo que falta</button>`}
-  else{msg=`Liga al día: ${played.length} jornada${played.length===1?'':'s'} jugada${played.length===1?'':'s'}.${nx?` La ${nx.j} se juega el ${fdl(nx.d)}.`:''}`;if(calURL()&&calMissing()&&(S.league||{}).calf!==calURL()){msg+=' Faltan los partidos de las próximas jornadas.';btn=`<button class="btn sm pri" data-act="sync">Bajar el calendario (1 petición)</button>`}}
+  let msg,btn='';const nt=typeof autoNext==='function'?autoNext():null;const when=nt&&nt>Date.now()+60e3?` Vuelvo a mirar a las ${hhmm(nt)}.`:'';
+  if(SY.on)msg='Actualizando la liga, con pausas entre página y página para que la FVF no corte. Puedes seguir usando la app.';
+  else if(sy.until&&sy.until>Date.now())msg=`La FVF ha frenado las descargas un rato. Lo bajado está guardado y sigo yo sola a las ${hhmm(sy.until)}.`;
+  else if(!cal.length)msg='Leyendo el calendario de la liga en cuanto se pueda.';
+  else if(need.length)msg=`Faltan ${need.length} de las ${played.length} jornadas jugadas. Las bajo yo sola poco a poco.`;
+  else msg=`Liga al día: ${played.length} jornada${played.length===1?'':'s'} jugada${played.length===1?'':'s'}.${(()=>{if(!nx)return '';const L=leagueData();const my=L&&L.all.find(m=>m.j===nx.j&&(isMe(m.h)||isMe(m.a)));return my&&my.df?` Tu partido de la jornada ${nx.j} es el ${fdl(my.d)}${my.t?' a las '+esc(my.t):''}.`:` La ${nx.j} se juega el ${fdl(nx.d)}.`})()}${when}`;
   if(!can)btn='';
   const chips=cal.length?`<div class="jchips">${cal.map(c=>{const k=c.d>td?'fut':have.has(c.j)?'on':'miss';return `<span class="jc ${k}" title="Jornada ${c.j}, ${esc(fdl(c.d))}: ${k==='on'?'descargada':k==='miss'?'jugada, sin descargar':'sin jugar'}">${c.j}</span>`}).join('')}</div>`:'';
   return `<div class="next sync"><div class="sx"><span>${msg}</span>${chips}</div>${btn?`<div class="acts">${btn}</div>`:''}</div>`}

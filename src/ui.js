@@ -1,8 +1,8 @@
 /* ---------- interfaz ---------- */
 function fixInputs(root){for(const el of root.querySelectorAll('input:not([type=checkbox]):not([type=file]),select,textarea')){if(!el.name&&el.id)el.name=el.id;if(!el.hasAttribute('autocomplete'))el.setAttribute('autocomplete','off');if(el.type==='search'||el.type==='url'||el.type==='number')el.spellcheck=false}}
-const IC={plantilla:'M8 3l4 2 4-2 5 3-2 5-3-1v11H8V10l-3 1-2-5z',partidos:'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4',minutos:'M12 7v5l3 2M12 3a9 9 0 1 1 0 18a9 9 0 0 1 0-18z',entrenos:'M10 6h10M10 12h10M10 18h10M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17',liga:'M4 20h16M7 20v-8M12 20V5M17 20v-5',ajustes:'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',search:'M11 4a7 7 0 1 1 0 14a7 7 0 0 1 0-14zM20 20l-4-4',close:'M6 6l12 12M18 6L6 18',filter:'M4 6h16M7 12h10M10 18h4',chev:'M9 6l6 6-6 6',copy:'M8 8h11v12H8zM5 16V4h11',dl:'M12 4v11m0 0l-4-4m4 4l4-4M5 20h14'};
+const IC={pizarra:'M3 4h18v13H3zM8 21l4-4 4 4M7 8l2.5 2.5M9.5 8L7 10.5M15.5 13.5a1.6 1.6 0 1 0 0-.01M10 13c2-3 3.5-4 6-4',plantilla:'M8 3l4 2 4-2 5 3-2 5-3-1v11H8V10l-3 1-2-5z',partidos:'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4',minutos:'M12 7v5l3 2M12 3a9 9 0 1 1 0 18a9 9 0 0 1 0-18z',entrenos:'M10 6h10M10 12h10M10 18h10M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17',liga:'M4 20h16M7 20v-8M12 20V5M17 20v-5',ajustes:'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',search:'M11 4a7 7 0 1 1 0 14a7 7 0 0 1 0-14zM20 20l-4-4',close:'M6 6l12 12M18 6L6 18',filter:'M4 6h16M7 12h10M10 18h4',chev:'M9 6l6 6-6 6',copy:'M8 8h11v12H8zM5 16V4h11',dl:'M12 4v11m0 0l-4-4m4 4l4-4M5 20h14'};
 const ic=(k,w)=>`<svg viewBox="0 0 24 24" ${w?`width="${w}" height="${w}"`:''} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[k]}"/></svg>`;
-const NAMES={plantilla:'Plantilla',partidos:'Partidos',entrenos:'Entrenos',liga:'Liga FVF',ajustes:'Ajustes'};
+const NAMES={plantilla:'Plantilla',partidos:'Partidos',entrenos:'Entrenos',pizarra:'Pizarra',liga:'Liga FVF',ajustes:'Ajustes'};
 posLabelFix();
 function posLabelFix(){}
 const pos=p=>{const l=LINES[p.line]||'';return l&&p.pos?l+' ('+p.pos+')':(l||p.pos||'Sin posición')};
@@ -28,7 +28,8 @@ function renderGate(){const m=S.gateMode==='pw'?'pw':S.gateMode==='forgot'?'f':'
 function render(){if(gateOn()){renderGate();return}if(document.body.classList.contains('locked')){document.body.classList.remove('locked');const g=$('#gate');g.innerHTML='';g.dataset.k=''}
   const a=document.activeElement,aid=a&&a.id&&$('#main').contains(a)?a.id:null,s1=a&&a.selectionStart,s2=a&&a.selectionEnd;
   renderSide();let h='';if(AS)h+=`<div class="asbar" role="status"><span>Estás en la cuenta de <b>${esc(AS.name)}</b>. Lo que cambies se guarda en su cuenta.</span><button class="btn sm pri" data-act="asExit">Volver a mi equipo</button></div>`;if(S.note)h+=`<div class="hint" role="alert">${esc(S.note)}</div>`;
-  h+=VIEWS[S.view]();const ent=S.view!==S.lastView;S.lastView=S.view;$('#main').innerHTML=`<div class="page" ${ent?'data-enter':''}>${h}</div>`;fixInputs($('#main'));
+  h+=VIEWS[S.view]();const ent=S.view!==S.lastView;S.lastView=S.view;const keepB=!ent&&S.view==='pizarra'?$('#bdroot'):null;$('#main').innerHTML=`<div class="page${S.view==='pizarra'?' wide':''}" ${ent?'data-enter':''}>${h}</div>`;fixInputs($('#main'));
+  if(S.view==='pizarra'){const ph=$('#bdroot');if(keepB&&keepB.dataset.on&&ph)ph.replaceWith(keepB);bdMount()}else if(typeof bdFlush==='function')bdFlush();
   if(aid){const n=document.getElementById(aid);if(n){n.focus();try{if(s1!=null)n.setSelectionRange(s1,s2)}catch(e){}}}}
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3800)}
 const appBtn=cls=>`<button class="${cls}" data-act="getApp">${ic('dl',18)}${S.desk==='installed'?'Abrir la app':'Descargar app'}</button>`;
@@ -71,6 +72,7 @@ function pitchFig(lineup){const st=players().filter(p=>lineup[p.id]&&lineup[p.id
   return `<figure class="pitch">${pitchSVG(st)}<figcaption><span>${st.length?`Sistema <b>${sys}</b>`:'Sin titulares marcados'}</span><span>${st.length} de ${exp} titulares${nol?`, ${nol} sin línea asignada`:''}</span></figcaption></figure>`}
 
 const VIEWS={
+pizarra(){return ph('Pizarra','Prepara alineaciones, jugadas y balón parado con tus jugadores. Monta la jugada por pasos y reprodúcela.')+'<div id="bdroot"></div>'},
 plantilla(){const c=cfg(),all=players(),ms=matches('all');const q=norm(S.q.plantilla||''),f=S.f;
   let rows=all.map(p=>({p,s:pstats(p.id,ms),a:attend(p.id)}));
   rows=rows.filter(({p})=>(!q||norm((p.name||'')+' '+(p.nick||'')+' '+(p.num||'')).includes(q))&&(!f.line||p.line===f.line)&&(!f.status||(p.status||'ok')===f.status));

@@ -6,14 +6,14 @@ const CFG=window.BANQUILLO||{};
 function accList(){return []}
 function curNs(){return SESSION?'':null}
 const phys=id=>id;
-function allDocs(){const o={};if(Object.keys(S.cfg).length)o.cfg=S.cfg;if(S.league)o.league=S.league;Object.assign(o,S.players,S.matches,S.trainings,S.actas);return o}
-function project(){const P={},M={},T={},A={};let C={},L=null;
+function allDocs(){const o={};if(Object.keys(S.cfg).length)o.cfg=S.cfg;if(S.league)o.league=S.league;Object.assign(o,S.players,S.matches,S.trainings,S.actas,S.boards);return o}
+function project(){const P={},M={},T={},A={},B={};let C={},L=null;
   if(curNs()!=null)for(const [id,d] of Object.entries(RAW)){if(!d)continue;
-    if(id==='cfg')C=d;else if(id==='league')L=d;else if(id.startsWith('p_'))P[id]=d;else if(id.startsWith('m_'))M[id]=d;else if(id.startsWith('t_'))T[id]=d;else if(id.startsWith('a_'))A[id]=d}
-  S.players=P;S.matches=M;S.trainings=T;S.actas=A;S.cfg=C;S.league=L}
+    if(id==='cfg')C=d;else if(id==='league')L=d;else if(id.startsWith('p_'))P[id]=d;else if(id.startsWith('m_'))M[id]=d;else if(id.startsWith('t_'))T[id]=d;else if(id.startsWith('a_'))A[id]=d;else if(id.startsWith('b_'))B[id]=d}
+  S.boards=B;S.players=P;S.matches=M;S.trainings=T;S.actas=A;S.cfg=C;S.league=L}
 function applyDocs(list){RAW={};for(const [id,d] of list)if(d)RAW[id]=d;project()}
 function setState(id,d){if(d)RAW[id]=d;else delete RAW[id];
-  if(id==='cfg')S.cfg=d||{};else if(id==='league')S.league=d;else if(id.startsWith('a_')){if(d)S.actas[id]=d;else delete S.actas[id]}else{const m=id[0]==='p'?S.players:id[0]==='m'?S.matches:S.trainings;if(d)m[id]=d;else delete m[id]}}
+  if(id==='cfg')S.cfg=d||{};else if(id==='league')S.league=d;else if(id.startsWith('a_')){if(d)S.actas[id]=d;else delete S.actas[id]}else if(id.startsWith('b_')){if(d)S.boards[id]=d;else delete S.boards[id]}else{const m=id[0]==='p'?S.players:id[0]==='m'?S.matches:S.trainings;if(d)m[id]=d;else delete m[id]}}
 function putRaw(id,data){return put(id,data)}
 function put(id,data){if(!SESSION)return Promise.resolve();const d=data===null?null:clone(data);setState(id,d);return persist(id,d)}
 function persist(id,d){const uid=uidNow();if(!uid)return Promise.resolve();const key=uid+'|'+id;const q=WQ[key]||(WQ[key]={busy:null,next:undefined});q.next=d===null?DEL:d;if(!q.busy)q.busy=flush(key,uid,id);return q.busy}

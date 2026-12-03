@@ -21,7 +21,7 @@ const TYPES={liga:'Liga',amistoso:'Amistoso',copa:'Copa',torneo:'Torneo'};
 const CFG0={team:'Mi equipo',season:'2026-27',format:11,dur:70,fvfTeam:''};
 const LKEY='banquillo:v1';
 const PAGE=25;
-const S={players:{},matches:{},trainings:{},cfg:{},league:null,acc:null,accounts:[],canInstall:false,actas:{},gateMode:'',rf:{},view:'plantilla',q:{},f:{},fopen:false,sort:{plantilla:{k:'num',d:1},partidos:{k:'j',d:1}},pg:{},mf:'all',lt:'tabla',url:'',loaded:false,mode:'',note:'',desk:'',busy:'',toks:{},perm:''};
+const S={boards:{},players:{},matches:{},trainings:{},cfg:{},league:null,acc:null,accounts:[],canInstall:false,actas:{},gateMode:'',rf:{},view:'plantilla',q:{},f:{},fopen:false,sort:{plantilla:{k:'num',d:1},partidos:{k:'j',d:1}},pg:{},mf:'all',lt:'tabla',url:'',loaded:false,mode:'',note:'',desk:'',busy:'',toks:{},perm:''};
 S.lastView='';
 let col=null,desk=null,sample=null,dr=null,opener=null;
 const cfg=()=>({...CFG0,...S.cfg});

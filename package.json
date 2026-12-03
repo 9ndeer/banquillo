@@ -1,0 +1,14 @@
+{
+  "name": "banquillo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Banquillo: plantilla, partidos, entrenos y liga FVF para entrenadores de fútbol base.",
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.0"
+  },
+  "engines": { "node": ">=20" }
+}

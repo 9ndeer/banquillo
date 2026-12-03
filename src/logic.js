@@ -110,7 +110,7 @@ function nfgMatches(d,pj){const out=[];let bad=0;
     if(mid){const sh=mid.querySelector('h4');const tx=sh?clean(sh.textContent):'';const m=/^(\d{1,2})\s*[-–]\s*(\d{1,2})$/.exec(tx);
       if(m){hg=+m[1];ag=+m[2]}else if(/\d/.test(tx)&&!TIME.test(tx))bad++;
       for(const e of mid.querySelectorAll('.horario,span')){const x=DRE.exec(e.textContent||'');if(x){dd=x[3]+'-'+pad(x[2])+'-'+pad(x[1]);break}}}
-    const o={j:pj??null,d:dd,h,a,hg,ag};
+    const o={j:pj??null,d:dd,h,a,hg,ag};if(dd)o.df=1;
     if(mid){for(const e of mid.querySelectorAll('.horario')){const x=/^(\d{1,2}):(\d{2})$/.exec(clean(e.textContent||''));if(x){o.t=pad(x[1])+':'+x[2];break}}
       const ac=mid.querySelector('a[href*="CodActa="],a[href*="codacta="]');const xm=ac&&/CodActa=(\d+)/i.exec(ac.getAttribute('href')||'');if(xm)o.x=xm[1]}
     const nx=tr.nextElementSibling,ca=nx&&nx.querySelector('a[href*="NFG_VisCampos"]');if(ca){const cn=clean(ca.textContent||'');if(cn)o.c=cn.slice(0,60)}
@@ -205,7 +205,7 @@ async function getActa(code,m,base){const id='a_'+code;if(S.actas[id])return S.a
   if(!A||(!A.hp.length&&!A.ap.length)){A={hp:actaPlayers(lines,m.h,m).list,ap:actaPlayers(lines,m.a,m).list,goals:[],cards:[],subs:[],ref:''};src='lectura'}
   if(first||(!A.hp.length&&!A.ap.length))await saveDebug('banquillo-acta-'+code+'.html',r.bytes);
   if(!A.hp.length&&!A.ap.length)throw Object.assign(new Error('El acta no trae jugadores que la app sepa leer. He guardado una copia en Descargas (banquillo-acta-'+code+'.html).'),{noplayers:true});
-  const doc={x:code,at:Date.now(),h:m.h,a:m.a,j:m.j??null,src,...A};await put(id,doc);return doc}
+  const doc={x:code,at:Date.now(),h:m.h,a:m.a,j:m.j??null,src,...A};await put(id,doc);setTimeout(()=>fillFromActas().then(n=>{if(n)render()}),0);return doc}
 function sameP(p,q){const a=norm(p.name),b=norm(q.name);if(a&&a===b)return true;if(!p.num||String(p.num)!==String(q.num))return false;const wa=a.split(' ').filter(w=>w.length>2),wb=new Set(b.split(' ').filter(w=>w.length>2));return wa.some(w=>wb.has(w))}
 function lineupFromActa(A,home,dur){const mine=home?A.hp:A.ap,side=home?'h':'a';const ps=players();const lu={},miss=[];const pid=new Map();
   for(const ap of mine){const p=ps.find(q=>sameP(ap,q));if(!p){miss.push(ap);continue}pid.set(ap.num||ap.name,p.id);const o={c:true};if(ap.tit)o.t=true;lu[p.id]=o}

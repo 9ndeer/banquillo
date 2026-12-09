@@ -5,7 +5,7 @@
   "regions": ["cdg1"],
   "functions": {
     "api/fvf.js": { "maxDuration": 30 },
-    "api/claude.js": { "maxDuration": 60 }
+    "api/claude.js": { "maxDuration": 180 }
   },
   "headers": [
     { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },

@@ -285,6 +285,13 @@ body.locked .app,body.locked .skip{display:none}
 .res.live{background:light-dark(#e3f4ea,#173d26);color:var(--win)}.res.live::after{content:"en juego";display:block;font:500 .625rem/1 var(--sans);text-transform:uppercase;letter-spacing:.04em;margin-top:2px}
 .livetag{display:inline-flex;align-items:center;gap:6px;color:var(--win);font-weight:600}.livetag::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--win);animation:pulse 1.6s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.25}}
+.le{margin:4px 0 24px}
+.lehead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:10px}.lehead h3{font-size:1.25rem}.lehead .acts select{width:auto;min-height:40px;padding-top:4px;padding-bottom:4px}
+.lestage{background:#1b6140;border:1px solid var(--line);touch-action:none;user-select:none;-webkit-user-select:none}
+#lesvg{display:block;width:100%;height:auto;max-height:70vh;touch-action:none}#lesvg [data-le]{cursor:grab}#lesvg [data-le].out{opacity:.45}#lesvg.drop{outline:3px solid #ffd400;outline-offset:-3px}
+.lehint{margin:8px 0 12px}
+.lebench{margin-top:10px}.lebench .lbl{display:block;margin-bottom:6px}.lebench .bpl{touch-action:none;cursor:grab}.lebench .bpl.off{cursor:pointer;touch-action:auto}.lebench .bpl.dragging{opacity:.35}
+.leghost{position:fixed;z-index:60;pointer-events:none;transform:translate(-50%,-50%) scale(1.08);box-shadow:0 6px 18px rgba(0,0,0,.25)}
 /* cartel */
 .campaign{position:relative;overflow:hidden;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 40px;align-items:end;padding:clamp(24px,4vw,44px);background:light-dark(#111111,#1f1f21);color:#fff;margin-bottom:24px}
 .campaign::after{content:"";position:absolute;right:-90px;top:50%;width:300px;height:300px;transform:translateY(-50%);border:2px solid rgba(255,255,255,.12);border-radius:50%;pointer-events:none}
@@ -481,6 +488,7 @@ main{padding:20px 16px calc(var(--tabh) + 40px + var(--safeb))}
 .frames .fsp{flex-basis:100%;height:0}
 .bdside{margin-inline:-16px;border-inline:0;grid-template-columns:minmax(0,1fr)}.bdside section{border-right:0}
 .peers{order:2;padding:0;flex:none}.peers span{display:none}
+#lesvg{max-height:56vh}.le .lehead .acts{width:100%}.le .lehead .acts select{flex:1}
 /* cuentas */
 .asbar{margin:-4px -16px 16px;border-inline:0}.asbar .btn{flex:1 1 100%}
 .accs{margin-inline:-16px;border-inline:0}.accs .acts{width:100%}.accs .acts .btn{flex:1 1 auto}

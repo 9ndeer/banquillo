@@ -279,13 +279,14 @@ function calCheck(ms,teams,played,ref){const nt=new Set(teams.map(norm)).size;co
   if(ref&&ref.ms.length){const l=by.get(ref.j)||[];for(const m of ref.ms){const c=l.find(x=>norm(x.h)===norm(m.h)&&norm(x.a)===norm(m.a));if(!c)return 'no cuadra con la jornada '+ref.j;if(m.hg!=null&&(c.hg!==m.hg||c.ag!==m.ag))return 'resultado distinto en la jornada '+ref.j}}
   return ''}
 /* informe de rival */
+function actaFor(m){const c=Object.values(S.actas).filter(a=>a&&((m.x&&a.x===m.x)||(a.j!=null&&a.j===m.j&&norm(a.h)===norm(m.h)&&norm(a.a)===norm(m.a))));if(m.x&&S.actas['a_'+m.x])c.push(S.actas['a_'+m.x]);return c.sort((a,b)=>(b.at||0)-(a.at||0))[0]||null}
 function scout(t){const L=leagueData();if(!L)return null;const nt=norm(t),T=L.table,n=T.length;const row=T.find(x=>norm(x.name)===nt);
   const ms=L.played.filter(m=>norm(m.h)===nt||norm(m.a)===nt).sort((a,b)=>(a.j??0)-(b.j??0));const top=new Set(T.slice(0,Math.ceil(n/2)).map(x=>norm(x.name)));
   const R={t,row,pos:row?T.indexOf(row)+1:null,ms,n:ms.length,acts:0,need:[],pl:new Map(),gf:[],ga:[],cards:{A:0,R:0},subs:0,vsTop:{g:0,e:0,p:0,gf:0,gc:0},vsBot:{g:0,e:0,p:0,gf:0,gc:0},cs:0,ns:0,pen:0,own:0};
   const dur=num(cfg().dur)||70;const B=m=>Math.min(Math.floor((m??0)/10),Math.floor((dur-1)/10));
   for(const m of ms){const home=norm(m.h)===nt,f=home?m.hg:m.ag,c=home?m.ag:m.hg,opp=home?m.a:m.h;const k=top.has(norm(opp))?R.vsTop:R.vsBot;
     k.gf+=f;k.gc+=c;f>c?k.g++:f===c?k.e++:k.p++;if(!c)R.cs++;if(!f)R.ns++;
-    const A=m.x?S.actas['a_'+m.x]:null;if(!A){if(m.x||m.j!=null)R.need.push(m);continue}R.acts++;const side=norm(A.h)===nt?'h':'a';const list=side==='h'?A.hp:A.ap;
+    const A=actaFor(m);if(!A){if(m.x||m.j!=null)R.need.push(m);continue}R.acts++;const side=norm(A.h)===nt?'h':'a';const list=side==='h'?A.hp:A.ap;
     const P=p=>{const k2=norm(p.name)||('#'+p.num);if(!R.pl.has(k2))R.pl.set(k2,{num:p.num,name:p.name,conv:0,tit:0,sup:0,g:0,pen:0,ya:0,ra:0,inn:0,out:0});return R.pl.get(k2)};
     for(const p of list){const o=P(p);o.conv++;if(p.num)o.num=p.num;if(p.tit===true)o.tit++;if(p.tit===false)o.sup++}
     const byNum=e=>{const p=list.find(x=>e.num&&x.num===String(e.num))||list.find(x=>e.name&&norm(x.name)===norm(e.name));return p?P(p):(e.name?P({name:e.name,num:e.num}):null)};
@@ -328,6 +329,6 @@ async function fetchRaw(url,how,ref){let j;for(let k=0;;k++){try{j=await api('/a
   if(!j||!j.html)throw blk('EMPTY');return {html:j.html,code:String(j.code||200),ct:'text/html',bytes:new TextEncoder().encode(j.html),cached:!!j.cached}}
 async function saveDebug(name){console.warn('Banquillo: página que no se ha podido leer:',name);return null}
 async function initDesk(){desk={web:true,childProcess:{},permissions:{state:async()=>SESSION?'granted':'prompt'}};S.desk='web'}
-async function initSample(){try{const j=await fetch('/api/claude').then(r=>r.json());if(j&&j.enabled)sample=async p=>({text:(await api('/api/claude',{prompt:p})).text})}catch(e){sample=null}if(sample&&S.view==='liga')render()}
-async function askClaude(prompt){const r=await sample(prompt,{modelTier:'default'});return (r&&r.text)||''}
+async function initSample(){try{const j=await fetch('/api/claude').then(r=>r.json());if(j&&j.enabled)sample=async(p,o)=>({text:(await api('/api/claude',{prompt:p,task:o&&o.task,files:o&&o.files})).text})}catch(e){sample=null}if(sample&&S.view==='liga')render()}
+async function askClaude(prompt,o){const r=await sample(prompt,o||{});return (r&&r.text)||''}
 

@@ -29,7 +29,7 @@ openMatch:b=>openDrawer({type:'match',id:b.dataset.id}),
 editMatch:b=>{const m=clone(S.matches[b.dataset.id]);m.lineup=m.lineup||{};for(const k of ['gf','ga','j'])if(m[k]==null)m[k]='';openDrawer({type:'mform',id:b.dataset.id,d:m})},
 allConv:()=>{dr.dirty=true;for(const p of players())if(!p.status||p.status==='ok'){const r=dr.d.lineup[p.id]||(dr.d.lineup[p.id]={});r.c=true}renderDrawer()},
 saveMatch:()=>{const m=dr.d;m.rival=clean(m.rival||'');if(!m.rival){dr.err='Escribe contra quién se juega.';renderDrawer();$('#mf-rival').focus();return}
-  const lu={};for(const [pid,r] of Object.entries(m.lineup))if(r.c){const o={c:true};if(r.t)o.t=true;for(const k of ['min','g','a','ya','ra','v'])if(num(r[k]))o[k]=num(r[k]);lu[pid]=o}
+  const lu={};for(const [pid,r] of Object.entries(m.lineup))if(r.c){const o={c:true};if(r.t)o.t=true;for(const k of ['min','g','a','ya','ra','v'])if(num(r[k]))o[k]=num(r[k]);if(r.t&&Array.isArray(r.xy))o.xy=r.xy.map(v=>Math.round(v*10)/10);lu[pid]=o}
   const out={...m,lineup:lu,gf:m.gf===''||m.gf==null?null:num(m.gf),ga:m.ga===''||m.ga==null?null:num(m.ga),dur:num(m.dur)||cfg().dur,j:m.j===''||m.j==null?null:(num(m.j)||null)};
   const id=dr.id||gid('m_');put(id,out);toast('Partido guardado');openDrawer({type:'match',id})},
 delMatch:()=>{put(dr.id,null);closeDrawer();toast('Partido borrado')},
@@ -76,6 +76,11 @@ admNewSave:async()=>{const u=$('#an-u').value.trim(),pw=$('#an-p').value;const k
 admRole:async b=>{const u=S.adm.list.find(x=>x.id===b.dataset.id);if(!u)return;try{await api('/api/admin',{action:'admin',id:u.id,on:!u.admin});toast(u.admin?`${u.name} ya no es administrador.`:`${u.name} ahora es administrador.`);ACT.admLoad()}catch(e){toast(e.message)}},
 admDel:b=>{const u=S.adm.list.find(x=>x.id===b.dataset.id);if(u)openDrawer({type:'admDel',id:u.id,name:u.name,confirm:true})},
 admDelGo:async()=>{if(dr.busy)return;dr.busy=true;renderDrawer();const id=dr.id,n=dr.name;try{await api('/api/admin',{action:'delete',id});closeDrawer();if(AS&&AS.id===id)await switchTo(null);toast(`Cuenta de ${n} borrada.`);ACT.admLoad()}catch(e){dr.busy=false;dr.err=e.message;renderDrawer()}},
+actaUp:()=>{if(!dr||dr.type!=='team')return;openDrawer({type:'actaUp',t:dr.t,items:[]})},
+actaBackTeam:()=>{const t=dr&&dr.t;if(t)openDrawer({type:'team',t});else closeDrawer()},
+actaPasteGo:()=>{const v=($('#au-paste')||{}).value||'';if(!clean(v)){toast('Pega primero el texto del acta.');return}dr.items.push({name:'Texto pegado',text:v,st:'cola'});renderDrawer();runActaUp()},
+actaPick:async b=>{const it=dr.items[+b.dataset.i];const sel=$('#au-m-'+b.dataset.i);if(!it||!sel||!sel.value)return;const m=it.cand.find(x=>mkey(x)===sel.value);if(!m)return;it.st='leyendo';renderDrawer();try{await saveManualActa(it,m);it.st='ok';it.msg=`${m.j!=null?'Jornada '+m.j+': ':''}${m.h} – ${m.a}`}catch(e){it.st='error';it.msg=e.message}renderDrawer()},
+copyClaude:async()=>{if(!dr||dr.type!=='team')return;const p=scoutPrompt(dr.t);try{await navigator.clipboard.writeText(p);toast('Copiado. Pégalo en un chat nuevo de Claude.')}catch(e){const ta=document.createElement('textarea');ta.value=p;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();toast('Copiado. Pégalo en un chat nuevo de Claude.')}window.open('https://claude.ai/new','_blank','noopener')},
 pwChange:()=>{S.gateMode='pw';S.gateErr='';S.gateMsg='';render()},
 pwaInstall:async()=>{const p=window.__bip;if(!p)return;p.prompt();const r=await p.userChoice.catch(()=>null);window.__bip=null;S.canInstall=false;renderSide();render();if(r&&r.outcome==='accepted')toast('Instalando Banquillo.')},
 refetch:b=>{const p=S.league.pages[+b.dataset.i];if(p)addSource(p.u)},
@@ -168,14 +173,60 @@ async function scoutActas(){if(!dr||dr.type!=='team')return;if(!desk||!desk.chil
     try{let x=need[i].x;if(!x){dr.busy=`Buscando el acta de la jornada ${need[i].j}…`;renderDrawer();x=await ensureActaCode(need[i]);if(!x)continue;await nap(GAP());if(!dr||dr.t!==t)return;dr.busy=`Leyendo acta ${i+1} de ${need.length} (jornada ${need[i].j??'?'})…`;renderDrawer()}await getActa(x,need[i],lgBase());ok++}catch(e){if(e.block){const until=Date.now()+15*60e3;await saveLeague({sync:{until,delay:15,pend:false}});if(dr){dr.busy='';renderDrawer()}toast(`La FVF ha frenado las descargas. Tienes ${ok} actas nuevas; prueba el resto a partir de las ${hhmm(until)}.`);return}}
     if(i<need.length-1)await nap(GAP())}
   if(dr&&dr.t===t){dr.busy='';renderDrawer()}toast(`${ok} acta${ok===1?'':'s'} leída${ok===1?'':'s'}.`)}
-async function analyzeTeam(){if(!dr||dr.type!=='team'||!sample)return;const t=dr.t;const R=scout(t);const me=cfg().fvfTeam;const L=leagueData();
-  const us=L.table.find(x=>isMe(x.name));const usR=us&&!isMe(t)?scout(us.name):null;const h2h=R.ms.filter(m=>isMe(m.h)||isMe(m.a));
-  dr.busy='Preparando el informe…';renderDrawer();
-  const ctx=`DATOS DEL ${isMe(t)?'EQUIPO':'RIVAL'}\n${scoutTxt(R)}${usR?`\n\nDATOS DE NUESTRO EQUIPO\n${scoutTxt(usR)}`:''}${h2h.length&&!isMe(t)?`\n\nENFRENTAMIENTOS DIRECTOS: ${h2h.map(m=>`J${m.j} ${m.h} ${m.hg}-${m.ag} ${m.a}`).join('; ')}`:''}`;
-  const p=isMe(t)?`Eres analista de un entrenador de fútbol base (infantil, Bizkaia). Con estos datos de SU propio equipo escribe en español un informe directo y útil. Usa estos apartados con "## " y viñetas con "- ": Resumen, Puntos fuertes, Puntos débiles, Jugadores clave, Qué trabajar en los entrenamientos. Entre 220 y 320 palabras. Usa solo los datos y di cuándo una conclusión se apoya en pocos partidos. No inventes nombres ni cifras.\n\n${ctx}`
-   :`Eres analista de un entrenador de fútbol base (infantil, Bizkaia)${me?'; nosotros somos '+me:''}. Con estos datos escribe en español un informe de scouting del rival, directo y práctico para preparar el partido. Usa estos apartados con "## " y viñetas con "- ":\nResumen del rival\nPuntos fuertes\nPuntos débiles\nGoleadores y jugadores a vigilar\nOnce tipo y banquillo (titulares y suplentes fijos)\nTarjetas y disciplina\nClaves del partido para nosotros (qué hacer y qué evitar, comparando con nuestros datos)\nEntre 300 y 450 palabras. Usa solo los datos: si algo sale de pocos partidos o faltan actas, dilo. No inventes nombres, dorsales ni cifras.\n\n${ctx}`;
-  try{const txt=await askClaude(p);if(dr&&dr.type==='team'&&dr.t===t){dr.ai=clean(txt)?txt.trim():'Claude no ha devuelto nada.';dr.busy='';renderDrawer()}}
-  catch(e){if(dr){dr.busy='';renderDrawer()}toast(e&&e.code==='rate_limited'?'Demasiadas consultas seguidas. Espera un momento.':'No se ha podido contactar con Claude.')}}
+/* ---------- actas subidas a mano ---------- */
+const b64=buf=>{let s='';const b=new Uint8Array(buf);for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s)};
+async function imgB64(file){const url=URL.createObjectURL(file);try{const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url});
+  const k=Math.min(1,2200/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  return c.toDataURL('image/jpeg',.86).split(',')[1]}finally{URL.revokeObjectURL(url)}}
+const ACTA_JSON='{"home":"NOMBRE DEL LOCAL","away":"NOMBRE DEL VISITANTE","jornada":5,"fecha":"2026-11-28","h":{"players":[{"num":"1","name":"APELLIDOS, NOMBRE","tit":true,"por":true}]},"a":{"players":[]},"goals":[{"min":12,"side":"h","num":"9","name":"...","own":false,"pen":false}],"cards":[{"min":40,"side":"a","num":"5","name":"...","c":"A"}],"subs":[{"min":35,"side":"h","out":"7","in":"14"}],"ref":"..."}';
+function actaPrompt(teams){return `Esto es un acta de un partido de fútbol de la Federación Vizcaína de Fútbol (puede ser la página web, un PDF o una foto).${teams?`\nEquipos de la liga: ${teams}.`:''}\n\nSaca SOLO lo que aparezca, sin inventar nada:\n- Nombre del equipo local (home) y visitante (away) tal cual, jornada y fecha si aparecen.\n- Jugadores de cada equipo con dorsal, nombre tal cual, tit=true si es titular y false si es suplente (null si no se sabe) y por=true si es portero.\n- Goles con minuto, equipo (side "h" local o "a" visitante), dorsal y nombre; own=true si es en propia puerta y pen=true si es de penalti.\n- Tarjetas con minuto, equipo, dorsal, nombre y c "A" amarilla o "R" roja.\n- Cambios con minuto, equipo, dorsal que sale (out) y dorsal que entra (in).\n- Árbitro (ref).\nNo incluyas entrenadores, delegados ni auxiliares como jugadores.\n\nResponde SOLO con este JSON:\n${ACTA_JSON}\nSi algo no aparece, deja su lista vacía o pon null.`}
+function actaTeamsIn(text){const L=leagueData();if(!L)return [];const n=norm(text);return L.table.map(r=>r.name).filter(t=>{const w=norm(t);return w.length>3&&n.includes(w)})}
+function actaMatchFor(home,away,j,t){const L=leagueData();if(!L)return {m:null,cand:[]};const all=[...L.played,...L.pending];const mine=t?all.filter(m=>norm(m.h)===norm(t)||norm(m.a)===norm(t)):all;
+  let m=all.find(m=>home&&away&&fz(m.h,home)&&fz(m.a,away)&&(j==null||m.j==null||+m.j===+j))||all.find(m=>home&&away&&fz(m.h,home)&&fz(m.a,away));
+  return {m:m||null,cand:mine.sort((a,b)=>(a.j??0)-(b.j??0))}}
+async function processActa(it,t){const f=it.file;const ext=f?(f.name||'').toLowerCase().split('.').pop():'txt';const L=leagueData();const teams=L?L.table.map(r=>r.name).join('; '):'';
+  let J=null,lines=null;
+  if(it.text!=null||['html','htm','txt','mht','mhtml'].includes(ext)){
+    if(it.text!=null)lines=it.text.split(/\r?\n/).map(x=>clean(x)).filter(Boolean);
+    else{const raw=decode(new Uint8Array(await f.arrayBuffer()),'');lines=/<html|<table|<body/i.test(raw)?actaLines(raw):raw.split(/\r?\n/).map(x=>clean(x)).filter(Boolean)}
+    if(sample){let txt=lines.join('\n');if(txt.length>60000)txt=txt.slice(0,60000);J=JSON.parse(((x)=>x.slice(x.indexOf('{'),x.lastIndexOf('}')+1))(await askClaude(actaPrompt(teams)+'\n\nTEXTO DEL ACTA:\n'+txt,{task:'acta'})))}
+    else{const tt=actaTeamsIn(lines.join(' '));if(tt.length<2)throw new Error('No encuentro en el acta dos equipos de tu liga.');
+      const pm=actaMatchFor(tt[0],tt[1],null,t).m||actaMatchFor(tt[1],tt[0],null,t).m;if(!pm)throw new Error('No encuentro ese partido en tu liga.');
+      return {A:{hp:actaPlayers(lines,pm.h,pm).list,ap:actaPlayers(lines,pm.a,pm).list,goals:[],cards:[],subs:[],ref:''},home:pm.h,away:pm.a,j:pm.j,src:'lectura'}}}
+  else if(ext==='pdf'||/pdf/.test(f.type)){if(!sample)throw new Error('Para leer PDF hace falta activar Claude.');const buf=await f.arrayBuffer();if(buf.byteLength>3e6)throw new Error('El PDF pesa más de 3 MB.');
+    J=JSON.parse(((x)=>x.slice(x.indexOf('{'),x.lastIndexOf('}')+1))(await askClaude(actaPrompt(teams),{task:'acta',files:[{media:'application/pdf',data:b64(buf)}]})))}
+  else if(/^image\//.test(f.type)||['jpg','jpeg','png','webp'].includes(ext)){if(!sample)throw new Error('Para leer fotos hace falta activar Claude.');
+    J=JSON.parse(((x)=>x.slice(x.indexOf('{'),x.lastIndexOf('}')+1))(await askClaude(actaPrompt(teams),{task:'acta',files:[{media:'image/jpeg',data:await imgB64(f)}]})))}
+  else throw new Error('Formato no admitido. Sube la página guardada (.html), un PDF o una foto.');
+  const A=actaNorm(J);if(!A.hp.length&&!A.ap.length)throw new Error('No he encontrado jugadores en el acta.');
+  return {A,home:clean(String(J.home||'')),away:clean(String(J.away||'')),j:J.jornada!=null&&/^\d+$/.test(String(J.jornada))?+J.jornada:null,src:'claude'}}
+async function saveManualActa(it,m){const k=m.x?m.x:('man'+(m.j??'x')+'_'+norm(m.h).replace(/ /g,'').slice(0,12)+'_'+norm(m.a).replace(/ /g,'').slice(0,12));
+  let A=it.res.A;const swap=it.res.home&&it.res.away&&fz(m.h,it.res.away)&&fz(m.a,it.res.home)&&!fz(m.h,it.res.home);
+  if(swap){const sw=s=>s==='h'?'a':s==='a'?'h':s;A={...A,hp:A.ap,ap:A.hp,goals:A.goals.map(g=>({...g,side:sw(g.side)})),cards:A.cards.map(c=>({...c,side:sw(c.side)})),subs:A.subs.map(x=>({...x,side:sw(x.side)}))}}
+  const doc={x:m.x||null,at:Date.now(),h:m.h,a:m.a,j:m.j??null,src:it.res.src+'-manual',...A};await put('a_'+k,doc);setTimeout(()=>fillFromActas().then(n=>{if(n)render()}),0);return doc}
+async function runActaUp(){const items=dr.items.filter(x=>x.st==='cola');for(const it of items){if(!dr||dr.type!=='actaUp')return;it.st='leyendo';renderDrawer();
+    try{it.res=await processActa(it,dr.t);const {m,cand}=actaMatchFor(it.res.home,it.res.away,it.res.j,dr.t);it.cand=cand;
+      if(m){await saveManualActa(it,m);it.st='ok';it.msg=`${m.j!=null?'Jornada '+m.j+': ':''}${m.h} – ${m.a}`}else{it.st='elige';it.msg=`${it.res.home||'¿?'} – ${it.res.away||'¿?'}${it.res.j?' (jornada '+it.res.j+')':''}`}}
+    catch(e){it.st='error';it.msg=(e&&e.message)||'No se ha podido leer.';if(e&&e.code==='rate_limited')it.msg='Has llegado al límite de consultas a Claude de hoy.'}
+    if(dr&&dr.type==='actaUp')renderDrawer()}}
+function scoutData(t){const R=scout(t);const L=leagueData();const us=L.table.find(x=>isMe(x.name));const usR=us&&!isMe(t)?scout(us.name):null;const h2h=R.ms.filter(m=>isMe(m.h)||isMe(m.a));
+  const det=R.ms.map(m=>{const A=actaFor(m);const home=norm(m.h)===norm(t);let s=`J${m.j??'?'} ${m.d?'('+m.d+') ':''}${m.h} ${m.hg}-${m.ag} ${m.a} [${home?'en casa':'fuera'}]`;if(!A)return s+' (sin acta)';
+    const side=home?'h':'a',list=home?A.hp:A.ap,riv=home?A.ap:A.hp;const pl=p=>`${p.num||'?'} ${p.name}${p.por?' (POR)':''}`;
+    const tit=list.filter(p=>p.tit===true),sup=list.filter(p=>p.tit===false),unk=list.filter(p=>p.tit==null);
+    s+=`\n  Titulares: ${tit.map(pl).join(', ')||'—'}\n  Suplentes: ${sup.map(pl).join(', ')||'—'}${unk.length?`\n  Convocados (sin saber si titulares): ${unk.map(pl).join(', ')}`:''}`;
+    const ev=(a,f)=>a.map(f).join('; ');s+=`\n  Goles: ${ev(A.goals||[],g=>`${g.min??'?'}' ${g.side===side?'SUYO':'RIVAL'} ${g.num||''} ${g.name||''}${g.pen?' (penalti)':''}${g.own?' (propia puerta)':''}`)||'—'}`;
+    s+=`\n  Tarjetas suyas: ${ev((A.cards||[]).filter(c=>c.side===side),c=>`${c.min??'?'}' ${c.c==='R'?'roja':'amarilla'} ${c.num||''} ${c.name||''}`)||'—'}`;
+    s+=`\n  Cambios suyos: ${ev((A.subs||[]).filter(x=>x.side===side),x=>`${x.min??'?'}' sale ${x.out} entra ${x.in}`)||'—'}`;
+    if(riv&&riv.length)s+=`\n  Rival ese día: ${riv.length} convocados`;return s}).join('\n');
+  return {R,usR,h2h,det}}
+function scoutPrompt(t){const {R,usR,h2h,det}=scoutData(t);const me=cfg().fvfTeam;const mine=isMe(t);
+  const ctx=`DATOS ${mine?'DE NUESTRO EQUIPO':'DEL RIVAL'} (${t})\n${scoutTxt(R)}\n\nPARTIDO A PARTIDO (con lo que traen las actas)\n${det}${usR?`\n\nDATOS DE NUESTRO EQUIPO (${me})\n${scoutTxt(usR)}`:''}${h2h.length&&!mine?`\n\nENFRENTAMIENTOS DIRECTOS: ${h2h.map(m=>`J${m.j} ${m.h} ${m.hg}-${m.ag} ${m.a}`).join('; ')}`:''}`;
+  const cat=cfg().cat||'fútbol base';
+  return mine?`Eres el analista de un entrenador de ${cat} en Bizkaia. Con estos datos de SU propio equipo escribe en español un análisis exhaustivo y práctico. Apartados con "## " y viñetas con "- ":\nResumen\nPuntos fuertes\nPuntos débiles\nCuándo marcamos y cuándo encajamos (por tramos de minutos)\nJugadores clave (goles, regularidad, minutos)\nRotaciones, cambios y disciplina\nQué trabajar en los entrenamientos (concreto)\nUsa solo los datos; di cuándo una conclusión sale de pocos partidos o faltan actas. No inventes nombres, dorsales ni cifras.\n\n${ctx}`
+   :`Eres el analista de un entrenador de ${cat} en Bizkaia${me?'; nosotros somos '+me:''}. Con estos datos escribe en español un informe de scouting EXHAUSTIVO del rival para preparar el partido. Apartados con "## " y viñetas con "- ":\nResumen del rival (nivel, dinámica, en casa y fuera)\nPuntos fuertes\nPuntos débiles\nGoleadores y jugadores a vigilar (con dorsal)\nOnce tipo (con dorsales y portero) y suplentes fijos\nPatrón de cambios (minutos y quién entra/sale)\nTarjetas y disciplina (quién está cargado)\nCuándo marcan y cuándo encajan (tramos de minutos)\nComparación con nosotros\nClaves del partido: qué hacer y qué evitar\nPlan de partido propuesto\nUsa solo los datos: si algo sale de pocos partidos o faltan actas, dilo. No inventes nombres, dorsales ni cifras.\n\n${ctx}`}
+async function analyzeTeam(){if(!dr||dr.type!=='team'||!sample)return;const t=dr.t;dr.busy='Claude está preparando el análisis exhaustivo (puede tardar un minuto)…';renderDrawer();
+  try{const txt=await askClaude(scoutPrompt(t),{task:'informe'});if(dr&&dr.type==='team'&&dr.t===t){dr.ai=clean(txt)?txt.trim():'Claude no ha devuelto nada.';dr.busy='';renderDrawer()}}
+  catch(e){if(dr){dr.busy='';renderDrawer()}toast(e&&e.code==='rate_limited'?'Has llegado al límite de consultas a Claude de hoy.':(e&&e.message)||'No se ha podido contactar con Claude.')}}
 async function importFiles(files){let n=0,ms=0,st=0;const pages=[...((S.league&&S.league.pages)||[])];
   for(const f of files){try{const b=new Uint8Array(await f.arrayBuffer());const pg=parseSaved(decode(b,''),f.name);delete pg.toks;if(!pg.ms.length&&!pg.st)continue;
     if(pg.u.startsWith('archivo:'))pg.u=pg.j!=null?'archivo:jornada-'+pg.j:'archivo:'+f.name;if(pg.j!=null){const k=pages.findIndex(p=>p.j===pg.j&&p.u!==pg.u);if(k>=0)pages.splice(k,1)}const i=pages.findIndex(p=>p.u===pg.u);if(i>=0)pages.splice(i,1);pages.push(pg);n++;ms+=pg.ms.length;if(pg.st)st++}catch(e){}}
@@ -307,7 +358,7 @@ async function addActaPlayers(){const sel=dr.list.filter(x=>x.on&&clean(x.name))
 function actaInput(e){const t=e.target;if(!dr||dr.type!=='acta'||!t.dataset||!t.dataset.ak)return;const it=dr.list[+t.dataset.i];if(!it)return;
   if(t.dataset.ak==='on'){it.on=t.checked;const k=dr.list.filter(x=>x.on).length;const b=$('#acta-add');if(b){b.disabled=!k;b.textContent=k?`Añadir ${k} jugador${k>1?'es':''}`:'Elige algún jugador'}}
   else if(t.dataset.ak==='line')it.line=t.value;else it[t.dataset.ak]=t.value}
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.msort){const [k,d]=t.value.split('|');S.sort[t.dataset.msort]={k,d:+d};S.pg[t.dataset.msort]=0;render();return}if(t.id==='tdate'){S.tday=t.value||today();render();return}if(t.dataset&&t.dataset.why){const s=clone(S.trainings[t.dataset.why]);if(!s)return;s.why={...(s.why||{})};if(t.value)s.why[t.dataset.p]=t.value;else delete s.why[t.dataset.p];put(t.dataset.why,s);render();return}if(t.dataset&&t.dataset.rf!=null){S.rf={...S.rf,[t.dataset.rf]:t.value};render()}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='au-files'&&dr&&dr.type==='actaUp'){for(const f of t.files)dr.items.push({name:f.name,file:f,st:'cola'});t.value='';renderDrawer();runActaUp();return}if(t.dataset&&t.dataset.msort){const [k,d]=t.value.split('|');S.sort[t.dataset.msort]={k,d:+d};S.pg[t.dataset.msort]=0;render();return}if(t.id==='tdate'){S.tday=t.value||today();render();return}if(t.dataset&&t.dataset.why){const s=clone(S.trainings[t.dataset.why]);if(!s)return;s.why={...(s.why||{})};if(t.value)s.why[t.dataset.p]=t.value;else delete s.why[t.dataset.p];put(t.dataset.why,s);render();return}if(t.dataset&&t.dataset.rf!=null){S.rf={...S.rf,[t.dataset.rf]:t.value};render()}});
 document.addEventListener('submit',e=>{if(e.target.id==='gateform'){e.preventDefault();gateSubmit()}});
 const toEmail=u=>u.includes('@')?u.trim().toLowerCase():u.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9._-]+/g,'.').replace(/^\.+|\.+$/g,'')+'@usuarios.banquillo.app';
 async function gateSubmit(){const u=clean(($('#g-user')||{}).value||''),p=($('#g-pass')||{}).value||'',p2=($('#g-pass2')||{}).value;S.gateUser=u;S.gateMsg='';
@@ -353,7 +404,7 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(dr&&(d.pf|
     if(t.type==='checkbox'){r[d.k]=t.checked;
       if(d.k==='t'&&t.checked){r.c=true;q('c').checked=true;if(!num(r.min)){r.min=num(dr.d.dur)||cfg().dur;q('min').value=r.min}}
       if(d.k==='c'&&!t.checked){r.t=false;q('t').checked=false}
-      const pb=$('#pitchbox');if(pb)pb.innerHTML=pitchFig(dr.d.lineup)}
+      if(d.k==='c'||d.k==='t'){if(!r.t)delete r.xy}const pb=$('#pitchbox');if(pb)pb.innerHTML=pitchFig(dr.d.lineup);if($('#lebox'))leRender()}
     else{r[d.k]=t.value;if(num(t.value)&&!r.c){r.c=true;q('c').checked=true}}
     row.classList.toggle('off',!r.c);const el=$('#mtot');if(el)el.innerHTML=minTot()}});
 document.addEventListener('focusout',e=>{const t=e.target;if(!dr)return;

@@ -22,8 +22,8 @@ function clampP(p){const P=bdP();return [Math.min(P.L+2,Math.max(-2,p[0])),Math.
 function svgPt(svg,e){const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(svg.getScreenCTM().inverse());return [q.x,q.y]}
 
 /* sistemas: huecos en el campo para cada línea */
-function sysSlots(sys,fmt,rival){const P=PITCH[fmt],ls=String(sys).split('-').map(Number);const out=[{x:.045,y:.5,line:'POR'}];
-  const xs=ls.length===3?[.17,.3,.43]:ls.length===4?[.16,.26,.355,.445]:ls.map((_,i)=>.17+i*.27/(ls.length-1));const SPAN={1:[.5,.5],2:[.34,.66],3:[.2,.8],4:[.12,.88],5:[.08,.92]};
+function sysSlots(sys,fmt,rival,spread){const P=PITCH[fmt],ls=String(sys).split('-').map(Number);const out=[{x:spread?.07:.045,y:.5,line:'POR'}];
+  const xs=spread?(ls.length===3?[.24,.52,.8]:ls.length===4?[.21,.41,.6,.8]:ls.map((_,i)=>.22+i*.58/Math.max(1,ls.length-1))):ls.length===3?[.17,.3,.43]:ls.length===4?[.16,.26,.355,.445]:ls.map((_,i)=>.17+i*.27/(ls.length-1));const SPAN={1:[.5,.5],2:[.34,.66],3:[.2,.8],4:[.12,.88],5:[.08,.92]};
   ls.forEach((n,i)=>{const line=i===0?'DEF':i===ls.length-1?'DEL':'MED';const sp=SPAN[n]||[.08,.92];for(let k=0;k<n;k++){const y=n===1?.5:sp[0]+(sp[1]-sp[0])*k/(n-1);out.push({x:xs[i],y,line})}});
   return out.map(s=>({line:s.line,p:[r1((rival?1-s.x:s.x)*P.L),r1((rival?1-s.y:s.y)*P.W)]}))}
 function bestXI(fmt,sys){const ms=matches('all');const ps=players().filter(p=>!p.status||p.status==='ok').map(p=>({p,min:pstats(p.id,ms).min}));
@@ -55,7 +55,7 @@ function mut(fn,full){bdSnap();fn();bdSave();full?bdRender():bdDraw()}
 function bdOpen(id,remote){bdFlush();BD.anim={};if(id&&!remote)setTimeout(()=>{rtSend({k:'open',b:id});rtTrack()},0);BD.id=id;BD.b=id&&S.boards[id]?clone(S.boards[id]):null;BD.fi=0;BD.sel=null;BD.hist=[];BD.fut=[];BD.play=null;BD.tmp=null}
 
 /* dibujo del campo (en metros, eje del campo) */
-function pitchMarks(){const P=bdP(),L=P.L,W=P.W;let s='';const n=12;
+function pitchMarks(P0){const P=P0||bdP(),L=P.L,W=P.W;let s='';const n=12;
   for(let i=0;i<n;i++)s+=`<rect x="${i*L/n}" y="${-4}" width="${L/n+.01}" height="${W+8}" fill="${i%2?'#1b6140':'#1f6b45'}"/>`;
   const ln=`fill="none" stroke="rgba(255,255,255,.85)" stroke-width="${P.L/420}"`;
   s+=`<rect x="0" y="0" width="${L}" height="${W}" ${ln}/><line x1="${L/2}" y1="0" x2="${L/2}" y2="${W}" ${ln}/><circle cx="${L/2}" cy="${W/2}" r="${P.r}" ${ln}/><circle cx="${L/2}" cy="${W/2}" r="${P.L/260}" fill="#fff"/>`;
@@ -267,6 +267,10 @@ bdAdd:b=>{const k=b.dataset.v;mut(()=>{const B=BD.b;const id=k[0]+bid();const n=
 bdAddP:b=>{const pid=b.dataset.id;mut(()=>{const B=BD.b;const free=B.tokens.find(t=>t.k==='me'&&!t.pid);if(free){free.pid=pid;BD.sel=free.id;return}const id='m'+bid();B.tokens.push({id,k:'me',pid,gk:(S.players[pid]||{}).line==='POR'});const q=freeSpot('me');for(const f of B.frames)f.p[id]=q.slice();BD.sel=id},true)},
 bdPlace:()=>{const v=($('#bd-from')||{}).value||'';const B=BD.b;mut(()=>{const pick=v==='__none'?sysSlots(B.sys,B.fmt).map(()=>null):v?lineupXI(S.matches[v]||{},B.fmt,B.sys):bestXI(B.fmt,B.sys);placeMine(pick,B.sys);BD.sel=null},true);toast('Equipo colocado en '+B.sys+'.')},
 bdTeamC:b=>mut(()=>{BD.b.c1=b.dataset.v},true),
+bdFromMatch:b=>{const m=S.matches[b.dataset.id];if(!m)return;bdFlush();const id=gid('b_');const B=bdBlank(`${m.rival||'Partido'}${m.j?' (J'+m.j+')':''}`);const fmt=B.fmt;
+  const sys=m.sys&&/^\d(-\d){1,3}$/.test(m.sys)?m.sys:B.sys;placeMine(lineupXI(m,fmt,sys),sys);const lu=m.lineup||{};
+  for(const t of B.tokens)if(t.k==='me'&&t.pid&&lu[t.pid]&&Array.isArray(lu[t.pid].xy))for(const f of B.frames)f.p[t.id]=lu[t.pid].xy.slice();
+  BD.id=id;S.boards[id]=B;BD.fi=0;BD.sel=null;BD.hist=[];BD.fut=[];put(id,B);closeDrawer();goView('pizarra');toast('Alineación llevada a la pizarra.')},
 bdRivC:b=>mut(()=>{BD.b.c2=b.dataset.v},true)};
 
 DRAWERS.bdText=()=>({t:'Texto en la pizarra',b:`<div class="field"><label for="bt-t">Texto</label><input type="text" id="bt-t" maxlength="40"></div><div class="bsw">${BCOL.map(c=>`<button type="button" class="sw ${BD.col===c?'on':''}" style="--c:${c}" data-act="bdPen" data-v="${c}" aria-label="Color"></button>`).join('')}</div>`,f:`<div class="acts"><button class="btn pri" data-act="bdTextOk">Poner texto</button><button class="btn" data-act="close">Cancelar</button></div>`});
@@ -298,3 +302,65 @@ document.addEventListener('keydown',e=>{if(S.view!=='pizarra'||dr||!BD.b)return;
   else if(bdPres()&&(e.key==='ArrowRight'||e.key==='PageDown')){e.preventDefault();ACT.bdNext()}else if(bdPres()&&(e.key==='ArrowLeft'||e.key==='PageUp')){e.preventDefault();ACT.bdPrev()}else if(bdPres()&&e.key===' '){e.preventDefault();bdPlay()}});
 document.addEventListener('fullscreenchange',()=>{const st=$('#bdstage');if(st)st.classList.toggle('isfull',!!document.fullscreenElement);if(!document.fullscreenElement&&S.view==='pizarra')bdRender()});
 window.addEventListener('beforeunload',bdFlush);
+
+/* ---------- alineación arrastrable en el partido ---------- */
+var LE={sel:null,drag:null};
+function leFmt(){const f=+cfg().format;return [11,8,7].includes(f)?f:11}
+function leP(){return PITCH[leFmt()]}
+function leRot(){return narrow()}
+function leV(p){const P=leP();return leRot()?[p[1],P.L-p[0]]:[p[0],p[1]]}
+function leInv(v){const P=leP();return leRot()?[P.L-v[1],v[0]]:[v[0],v[1]]}
+function leR(){return Math.max(1.4,leP().W*.036)}
+function leTit(){const lu=dr.d.lineup;return players().filter(p=>lu[p.id]&&lu[p.id].t)}
+function leSys(){const fmt=leFmt();if(dr.d.sys&&/^\d(-\d){1,3}$/.test(dr.d.sys))return dr.d.sys;const st=leTit();const c={DEF:0,MED:0,DEL:0};let gk=0,x=0;for(const p of st){if(p.line==='POR')gk++;else if(c[p.line]!=null)c[p.line]++;else x++}
+  const out=st.length-Math.min(gk,1);if(st.length>=fmt-1&&c.DEF&&c.DEL&&c.DEF+c.MED+x+c.DEL===out)return `${c.DEF}-${c.MED+x}-${c.DEL}`;return SYS[fmt][0]}
+function leFree(){const P=leP(),lu=dr.d.lineup;const taken=leTit().map(p=>lu[p.id].xy).filter(Boolean);const R=leR()*2.6;
+  for(let i=0;i<80;i++){const a=i*2.4,rr=i?R*Math.sqrt(i)*.8:0;const q=[r1(P.L*.3+Math.cos(a)*rr),r1(P.W*.5+Math.sin(a)*rr)];if(q[0]>1&&q[0]<P.L/2&&q[1]>1&&q[1]<P.W-1&&!taken.some(t=>Math.hypot(t[0]-q[0],t[1]-q[1])<R))return q}return [P.L*.3,P.W*.5]}
+function leLayout(force){const lu=dr.d.lineup,fmt=leFmt();const st=leTit();if(force)for(const p of st)delete lu[p.id].xy;
+  const slots=sysSlots(leSys(),fmt,false,true);const taken=st.filter(p=>lu[p.id].xy).map(p=>lu[p.id].xy);const free=slots.filter(s=>!taken.some(q=>Math.hypot(q[0]-s.p[0],q[1]-s.p[1])<4));
+  const order=[...st].sort((a,b)=>(a.line==='POR'?0:1)-(b.line==='POR'?0:1));
+  for(const p of order){if(lu[p.id].xy)continue;let i=free.findIndex(s=>s.line===p.line);if(i<0)i=free.findIndex(s=>p.line==='POR'?true:s.line!=='POR');const s=i>=0?free.splice(i,1)[0]:null;lu[p.id].xy=s?s.p.slice():leFree()}}
+function leSVG(){const P=leP(),rot=leRot(),m=2.5,R=leR();const vb=rot?[-m,-m,P.W+2*m,P.L+2*m]:[-m,-m,P.L+2*m,P.W+2*m];const lu=dr.d.lineup;
+  let s=`<svg id="lesvg" viewBox="${vb.join(' ')}" role="img" aria-label="Alineación: arrastra a los jugadores" preserveAspectRatio="xMidYMid meet"><rect x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}" fill="#1b6140"/><g transform="${rot?`matrix(0,-1,1,0,0,${P.L})`:''}">${pitchMarks(P)}</g>`;
+  for(const p of leTit()){const xy=lu[p.id].xy;if(!xy)continue;const [x,y]=leV(xy);const gk=p.line==='POR';const sel=LE.sel===p.id;
+    s+=`<g data-le="${p.id}" class="tk${sel?' sel':''}" transform="translate(${r1x(x)} ${r1x(y)})"><circle r="${R*1.25}" fill="${gk?'#f5c400':'#111'}" stroke="${gk?'#111':'#fff'}" stroke-width="${R*.12}"/><text class="bnum" y="${R*.04}" style="font-size:${R*1.15}px" fill="${gk?'#111':'#fff'}">${esc(p.num||'·')}</text><text class="blab" y="${R*2.2}" style="font-size:${R*.8}px">${esc(short(p))}</text>${sel?`<circle r="${R*1.75}" fill="none" stroke="#ffd400" stroke-width="${R*.18}"/>`:''}</g>`}
+  return s+`<style>#lesvg .bnum{font-family:Anton,Impact,'Arial Narrow',sans-serif;text-anchor:middle;dominant-baseline:central}#lesvg .blab{font-family:Archivo,Arial,sans-serif;font-weight:600;text-anchor:middle;dominant-baseline:central;fill:#fff;paint-order:stroke;stroke:rgba(0,0,0,.55);stroke-width:.35px}</style></svg>`}
+function leHTML(){if(!dr||!dr.d)return '';leLayout();const lu=dr.d.lineup,fmt=leFmt();const st=leTit();const ps=players();
+  const bench=ps.filter(p=>lu[p.id]&&lu[p.id].c&&!lu[p.id].t),out=ps.filter(p=>!(lu[p.id]&&lu[p.id].c)&&p.status!=='baja');const sys=leSys();
+  const chip=(p,cls,act)=>`<button type="button" class="bpl ${cls}" ${act?`data-act="${act}" data-id="${p.id}"`:`data-lechip="${p.id}"`} title="${esc(p.nick||p.name)}${p.status&&p.status!=='ok'?' ('+esc(STATUS[p.status])+')':''}"><b>${esc(p.num||'·')}</b>${esc(short(p))}${p.status&&p.status!=='ok'?` <span class="st ${p.status}"><span class="vh">${STATUS[p.status]}</span></span>`:''}</button>`;
+  return `<div class="lehead"><div><h3>Alineación</h3><p class="sec">${st.length} de ${fmt} titulares${st.length>fmt?' <b class="warn">(sobran '+(st.length-fmt)+')</b>':''} · ${st.length+bench.length} convocados</p></div><div class="acts"><label class="vh" for="le-sys">Sistema</label><select id="le-sys" data-le-sys>${[...new Set([sys,...SYS[fmt]])].map(x=>`<option ${x===sys?'selected':''}>${x}</option>`).join('')}</select><button type="button" class="btn sm" data-act="leAuto">Colocar en el sistema</button></div></div>
+  <div class="lestage">${leSVG()}</div>
+  <p class="meta lehint">${LE.sel?'Toca otro jugador del campo para cambiarlos de sitio, o uno del banquillo para hacer el cambio.':'Arrastra a los jugadores por el campo. Saca uno del banquillo arrastrándolo al campo (o tócalo). Para mandar a uno al banquillo, arrástralo fuera del campo.'}</p>
+  <div class="lebench" id="lebench"><span class="lbl">Banquillo</span>${bench.length?`<div class="bench">${bench.map(p=>chip(p,'')).join('')}</div>`:'<p class="meta">Nadie en el banquillo.</p>'}</div>
+  ${out.length?`<div class="lebench"><span class="lbl">Sin convocar</span><div class="bench">${out.map(p=>chip(p,'off','leConv')).join('')}</div></div>`:''}`}
+function leRender(){const box=$('#lebox');if(box)box.innerHTML=leHTML()}
+function leRow(pid){const r=dr.d.lineup[pid]||{};const row=$('#lr-'+pid);if(!row)return;const q=k=>row.querySelector(`[data-k="${k}"]`);
+  q('c').checked=!!r.c;q('t').checked=!!r.t;const mi=q('min');if(mi&&r.min!=null&&String(mi.value)!==String(r.min))mi.value=r.min;row.classList.toggle('off',!r.c);const el=$('#mtot');if(el)el.innerHTML=minTot()}
+function leChanged(...pids){dr.dirty=true;for(const p of pids)if(p)leRow(p);leRender()}
+function leStart(pid,xy){const r=dr.d.lineup[pid]||(dr.d.lineup[pid]={});r.c=true;r.t=true;if(!num(r.min))r.min=num(dr.d.dur)||cfg().dur;r.xy=xy?xy.slice():null;if(!r.xy){delete r.xy;leLayout()}}
+function leBench(pid){const r=dr.d.lineup[pid];if(!r)return;r.t=false;delete r.xy;if(num(r.min)===(num(dr.d.dur)||cfg().dur))r.min=''}
+function leAt(v){const lu=dr.d.lineup,R=leR();let best=null,bd=R*1.6;for(const p of leTit()){const xy=lu[p.id].xy;if(!xy)continue;const [x,y]=leV(xy);const d=Math.hypot(x-v[0],y-v[1]);if(d<bd){bd=d;best=p.id}}return best}
+function leInPitch(e){const svg=$('#lesvg');if(!svg)return false;const r=svg.getBoundingClientRect();return e.clientX>=r.left-6&&e.clientX<=r.right+6&&e.clientY>=r.top-6&&e.clientY<=r.bottom+6}
+function leDown(e){const tok=e.target.closest&&e.target.closest('#lesvg [data-le]'),chip=e.target.closest&&e.target.closest('[data-lechip]');if(!tok&&!chip)return;
+  if(tok)e.preventDefault();LE.drag={k:tok?'tok':'chip',pid:(tok||chip).dataset[tok?'le':'lechip'],x0:e.clientX,y0:e.clientY,moved:false,el:tok||chip};}
+function leMove(e){const D=LE.drag;if(!D)return;if(!D.moved){if(Math.hypot(e.clientX-D.x0,e.clientY-D.y0)<7)return;D.moved=true;
+    if(D.k==='chip'){const g=D.el.cloneNode(true);g.classList.add('leghost');g.removeAttribute('data-lechip');document.body.appendChild(g);D.ghost=g;D.el.classList.add('dragging')}}
+  e.preventDefault();
+  if(D.k==='tok'){const svg=$('#lesvg');const g=svg&&svg.querySelector(`[data-le="${D.pid}"]`);if(!g)return;const v=svgPt(svg,e);g.setAttribute('transform',`translate(${r1x(v[0])} ${r1x(v[1])})`);g.classList.toggle('out',!leInPitch(e)||e.clientY>svg.getBoundingClientRect().bottom-2)}
+  else if(D.ghost){D.ghost.style.left=e.clientX+'px';D.ghost.style.top=e.clientY+'px';const svg=$('#lesvg');if(svg)svg.classList.toggle('drop',leInPitch(e))}}
+function leUp(e){const D=LE.drag;if(!D)return;LE.drag=null;if(D.ghost)D.ghost.remove();if(D.el)D.el.classList.remove('dragging');const svg=$('#lesvg');if(svg)svg.classList.remove('drop');const lu=dr&&dr.d&&dr.d.lineup;if(!lu)return;
+  if(D.k==='tok'){
+    if(!D.moved){if(LE.sel&&LE.sel!==D.pid){const a=lu[LE.sel],b=lu[D.pid];[a.xy,b.xy]=[b.xy,a.xy];LE.sel=null;leChanged()}else{LE.sel=LE.sel===D.pid?null:D.pid;leRender()}return}
+    if(!svg)return;if(!leInPitch(e)){leBench(D.pid);LE.sel=null;leChanged(D.pid);return}
+    const P=leP();const q=leInv(svgPt(svg,e));lu[D.pid].xy=[r1(Math.min(P.L,Math.max(0,q[0]))),r1(Math.min(P.W,Math.max(0,q[1])))];leChanged();return}
+  // ficha del banquillo
+  if(!D.moved){if(LE.sel){const out=LE.sel,xy=lu[out]&&lu[out].xy;leBench(out);leStart(D.pid,xy);LE.sel=null;leChanged(out,D.pid);toast(`Cambio: entra ${short(S.players[D.pid])}, sale ${short(S.players[out])}.`)}else{leStart(D.pid);leChanged(D.pid)}return}
+  if(!svg||!leInPitch(e))return;const v=svgPt(svg,e),hit=leAt(v);const P=leP();const q=leInv(v);const xy=[r1(Math.min(P.L,Math.max(0,q[0]))),r1(Math.min(P.W,Math.max(0,q[1])))];
+  if(hit){const hx=lu[hit].xy;leBench(hit);leStart(D.pid,hx);LE.sel=null;leChanged(hit,D.pid);toast(`Cambio: entra ${short(S.players[D.pid])}, sale ${short(S.players[hit])}.`)}else{leStart(D.pid,xy);leChanged(D.pid)}}
+Object.assign(ACT,{
+leAuto:()=>{if(!dr||!dr.d)return;dr.d.sys=$('#le-sys')?$('#le-sys').value:dr.d.sys;leLayout(true);LE.sel=null;leChanged()},
+leConv:b=>{const pid=b.dataset.id;const r=dr.d.lineup[pid]||(dr.d.lineup[pid]={});r.c=true;leChanged(pid)}});
+document.addEventListener('pointerdown',e=>{if(dr&&dr.type==='mform'&&e.target.closest&&e.target.closest('#lebox'))leDown(e)});
+document.addEventListener('pointermove',e=>{if(LE.drag)leMove(e)},{passive:false});
+document.addEventListener('pointerup',e=>{if(LE.drag)leUp(e)});document.addEventListener('pointercancel',()=>{if(LE.drag){if(LE.drag.ghost)LE.drag.ghost.remove();LE.drag=null;leRender()}});
+document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches('[data-le-sys]')&&dr&&dr.d){dr.d.sys=e.target.value;leLayout(true);LE.sel=null;leChanged()}});

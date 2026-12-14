@@ -8,6 +8,9 @@ const DF1=new Intl.DateTimeFormat('es-ES',{day:'numeric',month:'short',year:'2-d
 const fd=d=>{const x=toD(d);return x?DF1.format(x).replace('.',''):'—'};
 const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const fdl=d=>{const x=toD(d);return x?DF2.format(x):''};
+const DFW=new Intl.DateTimeFormat('es-ES',{weekday:'short',day:'numeric',month:'short'}),DFWL=new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'long'});
+const fdw=(d,long)=>{const x=toD(d);return x?(long?DFWL:DFW).format(x).replace(/\./g,'').replace(',',''):''};
+const cap=s=>s?String(s)[0].toUpperCase()+String(s).slice(1):s;
 const norm=s=>String(s||'').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Z0-9]+/g,' ').trim();
 const num=v=>{const n=parseInt(v,10);return Number.isFinite(n)?n:0};
 const clone=o=>JSON.parse(JSON.stringify(o??null));

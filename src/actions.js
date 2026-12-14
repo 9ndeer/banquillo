@@ -36,12 +36,18 @@ delMatch:()=>{put(dr.id,null);closeDrawer();toast('Partido borrado')},
 pickDay:b=>{S.tday=b.dataset.v;render();window.scrollTo(0,0)},
 newSession:()=>{const d=S.tday||($('#tdate')&&$('#tdate').value)||today();const ex=sessions().find(s=>s.date===d);if(ex){S.tday=d;render();return}
   if(!players().length){toast('Primero mete jugadores en Plantilla.');return}
-  put(gid('t_'),{date:d,present:players().filter(p=>!p.status||p.status==='ok').map(p=>p.id),notes:''});S.tday=d;render();toast('Entreno añadido. Toca a quien faltó.')},
-toggleAtt:b=>{const s=clone(S.trainings[b.dataset.s]);if(!s)return;const set=new Set(s.present||[]);set.has(b.dataset.p)?set.delete(b.dataset.p):set.add(b.dataset.p);s.present=[...set];if(s.why&&set.has(b.dataset.p)){delete s.why[b.dataset.p]}put(b.dataset.s,s);render()},
+  put('t_'+d,{...newSes(d)});S.tday=d;render();toast('Entreno añadido. Toca a quien faltó.')},
+toggleAtt:b=>{const s=clone(S.trainings[b.dataset.s]);if(!s)return;const set=new Set(s.present||[]);set.has(b.dataset.p)?set.delete(b.dataset.p):set.add(b.dataset.p);s.present=[...set];if(s.why&&set.has(b.dataset.p)){delete s.why[b.dataset.p]}if(s.date<=today())s.ok=true;put(b.dataset.s,s);render()},
+listOk:b=>{const s=clone(S.trainings[b.dataset.s]);if(!s)return;s.ok=true;put(b.dataset.s,s);render();toast(`Lista del ${fdl(s.date)} pasada.`)},
+allIn:b=>{const s=clone(S.trainings[b.dataset.s]);if(!s)return;s.present=players().filter(p=>p.status!=='baja').map(p=>p.id);s.why={};if(s.date<=today())s.ok=true;put(b.dataset.s,s);render();toast('Todos presentes.')},
+sesOff:b=>{const s=clone(S.trainings[b.dataset.s]);if(!s)return;s.off=!s.off;if(s.off)s.offw=($('#ses-offw')||{}).value||s.offw||'';put(b.dataset.s,s);render();toast(s.off?`El ${fdl(s.date)} queda como día sin entreno. No cuenta en la asistencia.`:'Vuelve a contar como entreno.')},
+sanAdd:b=>{const sid=b.dataset.s;const pid=($('#san-p')||{}).value;const txt=clean(($('#san-t')||{}).value||'');if(!pid){toast('Elige el jugador sancionado.');return}const s=clone(S.trainings[sid]);if(!s)return;s.san={...(s.san||{}),[pid]:{t:txt,at:Date.now()}};if(s.date<=today())s.ok=true;put(sid,s);render();toast(`Sanción apuntada a ${short(S.players[pid])}.`)},
+sanDel:b=>{const s=clone(S.trainings[b.dataset.s]);if(!s||!s.san)return;delete s.san[b.dataset.p];put(b.dataset.s,s);render()},
+saveTdays:async()=>{const days=[...document.querySelectorAll('[data-tday]')].filter(x=>x.checked).map(x=>+x.dataset.tday);const from=($('#c-tfrom')||{}).value||cfg().tfrom||today();await put('cfg',{...S.cfg,tdays:days,tfrom:from});const n=await ensureTrainings();render();toast(days.length?`Días de entreno guardados${n?`: ${n} entreno${n>1?'s':''} creado${n>1?'s':''}`:''}.`:'Sin días fijos: los entrenos se añaden a mano.')},
 openSession:b=>openDrawer({type:'session',id:b.dataset.id}),
 saveSession:()=>{const s=clone(S.trainings[dr.id]);s.notes=$('#ss-notes').value;put(dr.id,s);toast('Notas guardadas');closeDrawer()},
 allPresent:()=>{const s=clone(S.trainings[dr.id]);s.present=players().filter(p=>p.status!=='baja').map(p=>p.id);put(dr.id,s);renderDrawer();render()},
-delSession:()=>{put(dr.id,null);closeDrawer();toast('Entreno borrado')},
+delSession:()=>{const s=S.trainings[dr.id];if(s&&s.auto)put('cfg',{...S.cfg,tskip:[...new Set([...(cfg().tskip||[]),s.date])]});put(dr.id,null);closeDrawer();toast('Entreno borrado')},
 fetch:()=>{const u=clean(S.url||($('#fvfurl')&&$('#fvfurl').value)||'');if(/NFG_CmpJornada|NFG_VisCalendario/i.test(u))startLeague(u);else addSource(u)},
 sync:()=>syncLeague(false),
 leagueSwitch:()=>{const u=S.newLeague;if(u)startLeague(u)},
@@ -358,7 +364,7 @@ async function addActaPlayers(){const sel=dr.list.filter(x=>x.on&&clean(x.name))
 function actaInput(e){const t=e.target;if(!dr||dr.type!=='acta'||!t.dataset||!t.dataset.ak)return;const it=dr.list[+t.dataset.i];if(!it)return;
   if(t.dataset.ak==='on'){it.on=t.checked;const k=dr.list.filter(x=>x.on).length;const b=$('#acta-add');if(b){b.disabled=!k;b.textContent=k?`Añadir ${k} jugador${k>1?'es':''}`:'Elige algún jugador'}}
   else if(t.dataset.ak==='line')it.line=t.value;else it[t.dataset.ak]=t.value}
-document.addEventListener('change',e=>{const t=e.target;if(t.id==='au-files'&&dr&&dr.type==='actaUp'){for(const f of t.files)dr.items.push({name:f.name,file:f,st:'cola'});t.value='';renderDrawer();runActaUp();return}if(t.dataset&&t.dataset.msort){const [k,d]=t.value.split('|');S.sort[t.dataset.msort]={k,d:+d};S.pg[t.dataset.msort]=0;render();return}if(t.id==='tdate'){S.tday=t.value||today();render();return}if(t.dataset&&t.dataset.why){const s=clone(S.trainings[t.dataset.why]);if(!s)return;s.why={...(s.why||{})};if(t.value)s.why[t.dataset.p]=t.value;else delete s.why[t.dataset.p];put(t.dataset.why,s);render();return}if(t.dataset&&t.dataset.rf!=null){S.rf={...S.rf,[t.dataset.rf]:t.value};render()}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='au-files'&&dr&&dr.type==='actaUp'){for(const f of t.files)dr.items.push({name:f.name,file:f,st:'cola'});t.value='';renderDrawer();runActaUp();return}if(t.dataset&&t.dataset.msort){const [k,d]=t.value.split('|');S.sort[t.dataset.msort]={k,d:+d};S.pg[t.dataset.msort]=0;render();return}if(t.id==='tdate'){S.tday=t.value||today();render();return}if(t.dataset&&t.dataset.why){const s=clone(S.trainings[t.dataset.why]);if(!s)return;s.why={...(s.why||{})};if(t.value)s.why[t.dataset.p]=t.value;else delete s.why[t.dataset.p];if(s.date<=today())s.ok=true;put(t.dataset.why,s);render();return}if(t.dataset&&t.dataset.rf!=null){S.rf={...S.rf,[t.dataset.rf]:t.value};render()}});
 document.addEventListener('submit',e=>{if(e.target.id==='gateform'){e.preventDefault();gateSubmit()}});
 const toEmail=u=>u.includes('@')?u.trim().toLowerCase():u.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9._-]+/g,'.').replace(/^\.+|\.+$/g,'')+'@usuarios.banquillo.app';
 async function gateSubmit(){const u=clean(($('#g-user')||{}).value||''),p=($('#g-pass')||{}).value||'',p2=($('#g-pass2')||{}).value;S.gateUser=u;S.gateMsg='';
@@ -428,14 +434,23 @@ renderSide();initStore();initDesk();initSample();
 (function wait(k){if(S.loaded&&desk&&desk.childProcess){armSync();onOpen();return}if(k<40)setTimeout(()=>wait(k+1),1500)})(0);
 
 matchMedia('(max-width:760px)').addEventListener('change',()=>{if(S.loaded&&!gateOn()){render();if(dr)renderDrawer()}});
-async function onOpen(){try{const na=await fillFromActas();if(na){render();toast(`${na} convocatoria${na>1?'s':''} rellenada${na>1?'s':''} con las actas que ya tenías.`)}}catch(e){}autoTick()}
+let ENS=null;function ensureTrainings(){if(!ENS)ENS=ensureT().finally(()=>{ENS=null});return ENS}
+const newSes=d=>{const ps=players().filter(p=>p.status!=='baja');const why={};for(const p of ps)if(p.status==='les')why[p.id]='les';else if(p.status==='enf')why[p.id]='enf';return {date:d,present:ps.filter(p=>!p.status||p.status==='ok'||p.status==='san').map(p=>p.id),why,notes:''}};
+async function ensureT(){if(!S.loaded||!SESSION||!players().length)return 0;const days=tdays();if(!days.length)return 0;const td=today();
+  let from=cfg().tfrom;if(!from){from=td;await put('cfg',{...S.cfg,tfrom:from,tdays:days})}
+  const skip=new Set(cfg().tskip||[]);const have=new Set(sessions().map(s=>s.date));const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const d=new Date(from+'T12:00:00'),end=new Date(td+'T12:00:00');end.setDate(end.getDate()+7);let n=0,future=sessions().some(s=>s.date>td&&!s.off);
+  for(;d<=end;d.setDate(d.getDate()+1)){const k=iso(d);if(!days.includes(d.getDay())||skip.has(k)||have.has(k))continue;if(k>td){if(future)break;future=true}
+    await put('t_'+k,{...newSes(k),auto:true,ok:false});have.add(k);n++}
+  return n}
+async function onOpen(){try{const nt=await ensureTrainings();if(nt)render()}catch(e){}try{const na=await fillFromActas();if(na){render();toast(`${na} convocatoria${na>1?'s':''} rellenada${na>1?'s':''} con las actas que ya tenías.`)}}catch(e){}autoTick()}
 // Actualización automática: lo que falte en cuanto se puede y el calendario entero cada FULL_H horas.
 const FULL_H=6;const AUTO={timer:null,last:0};
 function autoNext(){const L=S.league||{};if(!(calURL()||lgBase()))return null;const sy=L.sync||{};if(sy.until&&sy.until>Date.now())return sy.until;
   const lw=liveWin();if(lw.length){const pg=L.pages||[];return Math.max(Date.now(),Math.min(...lw.map(j=>((pg.find(p=>p.j===j&&p.ms&&p.ms.length)||{}).jat||0)+28*60e3)))}
   const need=!lgCal().length||jNeeded().length||nextNeeded().length||calMissing();const full=(L.calAt||0)+FULL_H*3600e3;
   return need?Math.max(Date.now(),AUTO.last+15*60e3):Math.max(full,AUTO.last+15*60e3)}
-function autoTick(){clearTimeout(AUTO.timer);const lw=S.league?liveWin().length:0;AUTO.timer=setTimeout(autoTick,lw?60e3:5*60e3);
+function autoTick(){clearTimeout(AUTO.timer);if(S.loaded&&SESSION&&!gateOn()&&AUTO.tday!==today()){AUTO.tday=today();ensureTrainings().then(n=>{if(n)render()}).catch(()=>{})}const lw=S.league?liveWin().length:0;AUTO.timer=setTimeout(autoTick,lw?60e3:5*60e3);
   if(!S.loaded||!SESSION||SY.on||gateOn())return;const L=S.league||{};if(!(calURL()||lgBase()))return;
   const sy=L.sync||{};if(sy.until&&sy.until>Date.now()){armSync();return}
   if(liveNeeded().length){AUTO.last=Date.now();syncLeague(true);return}

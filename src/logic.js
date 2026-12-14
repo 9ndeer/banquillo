@@ -77,7 +77,13 @@ const mdur=m=>num(m.dur)||cfg().dur;
 function pstats(pid,ms){let conv=0,pj=0,tit=0,min=0,g=0,a=0,ta=0,tr=0,vs=0,vn=0;const possible=ms.reduce((s,m)=>s+mdur(m),0);
   for(const m of ms){const r=m.lineup&&m.lineup[pid];if(!r||!r.c)continue;conv++;const mn=num(r.min);if(mn>0)pj++;if(r.t)tit++;min+=mn;g+=num(r.g);a+=num(r.a);ta+=num(r.ya);tr+=num(r.ra);if(num(r.v)){vs+=num(r.v);vn++}}
   return {conv,pj,tit,min,g,a,ta,tr,val:vn?vs/vn:null,possible,p:pct(min,possible)}}
-function attend(pid){const ss=sessions();const c=ss.filter(s=>(s.present||[]).includes(pid)).length;return {c,n:ss.length,p:pct(c,ss.length)}}
+// Entrenos: cuentan los que ya han pasado, con la lista pasada y que no se suspendieron
+const sesCount=s=>!s.off&&s.date<=today()&&s.ok!==false;
+const sesPending=s=>!s.off&&s.date<=today()&&s.ok===false;
+const TDAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const tdays=()=>Array.isArray(cfg().tdays)?cfg().tdays:[1,3,5];
+const sanOf=(s,pid)=>(s.san||{})[pid]||null;
+function attend(pid){const ss=sessions().filter(sesCount);const c=ss.filter(s=>(s.present||[]).includes(pid)).length;return {c,n:ss.length,p:pct(c,ss.length)}}
 const posLabel=p=>[LINES[p.line]||'',p.pos].filter(Boolean).join(' · ')||'Sin posición';
 const pname=id=>{const p=S.players[id];return p?(p.nick||p.name):'Jugador eliminado'};
 

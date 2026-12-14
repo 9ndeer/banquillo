@@ -292,6 +292,18 @@ body.locked .app,body.locked .skip{display:none}
 .lehint{margin:8px 0 12px}
 .lebench{margin-top:10px}.lebench .lbl{display:block;margin-bottom:6px}.lebench .bpl{touch-action:none;cursor:grab}.lebench .bpl.off{cursor:pointer;touch-action:auto}.lebench .bpl.dragging{opacity:.35}
 .leghost{position:fixed;z-index:60;pointer-events:none;transform:translate(-50%,-50%) scale(1.08);box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.next.pend{border-color:light-dark(#e8cf74,#5a4a17);background:light-dark(#fff8df,#2b2410)}.next.pend .acts{flex-wrap:wrap}
+.sstrip{display:flex;gap:8px;overflow-x:auto;margin:0 0 16px;padding-bottom:4px;scrollbar-width:thin}
+.ssc{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:104px;padding:10px 12px;border:1px solid var(--line2);border-radius:12px;background:var(--bg);text-align:left}
+.ssc b{font-weight:600;font-size:var(--t-sec)}.ssc span{font-size:var(--t-meta);color:var(--char)}
+.ssc.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.ssc.pend span{color:var(--warn,#b26a00);font-weight:600}.ssc.off{opacity:.6}.ssc.fut span{color:var(--mute)}
+.pill{display:inline-flex;align-items:center;padding:2px 10px;border-radius:999px;font-size:var(--t-meta);font-weight:600;border:1px solid var(--line2)}.pill.ok{color:var(--win);border-color:currentColor}.pill.pend{color:#b26a00;border-color:currentColor}.pill.fut,.pill.off{color:var(--mute)}
+.attp.san{box-shadow:inset 0 0 0 2px var(--loss)}.attp.san .st{color:var(--loss)}
+.sanl{list-style:none;margin:0 0 12px;padding:0}.sanl li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.sanf{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sanf select{width:auto;min-width:180px}.sanf input{flex:1 1 200px;width:auto}
+.att.pend{opacity:.5}.att.san{color:var(--loss)}.att i{font-style:normal;font-size:.6875rem;font-weight:700;color:var(--loss);margin-left:2px;vertical-align:super}
+fieldset.tdays{border:0;padding:0;margin:0 0 16px;display:flex;flex-wrap:wrap;gap:8px 18px}fieldset.tdays legend{margin-bottom:8px}
+.chk{display:inline-flex;align-items:center;gap:8px;min-height:40px;font-size:var(--t-body)}.chk input{width:20px;height:20px}
 /* cartel */
 .campaign{position:relative;overflow:hidden;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 40px;align-items:end;padding:clamp(24px,4vw,44px);background:light-dark(#111111,#1f1f21);color:#fff;margin-bottom:24px}
 .campaign::after{content:"";position:absolute;right:-90px;top:50%;width:300px;height:300px;transform:translateY(-50%);border:2px solid rgba(255,255,255,.12);border-radius:50%;pointer-events:none}
@@ -489,6 +501,7 @@ main{padding:20px 16px calc(var(--tabh) + 40px + var(--safeb))}
 .bdside{margin-inline:-16px;border-inline:0;grid-template-columns:minmax(0,1fr)}.bdside section{border-right:0}
 .peers{order:2;padding:0;flex:none}.peers span{display:none}
 #lesvg{max-height:56vh}.le .lehead .acts{width:100%}.le .lehead .acts select{flex:1}
+.sstrip{margin-inline:-16px;padding-inline:16px}.sanf select,.sanf input,.sanf .btn{flex:1 1 100%}.frame .fh .acts{width:100%;margin-left:0!important}.frame .fh .acts .btn{flex:1}
 /* cuentas */
 .asbar{margin:-4px -16px 16px;border-inline:0}.asbar .btn{flex:1 1 100%}
 .accs{margin-inline:-16px;border-inline:0}.accs .acts{width:100%}.accs .acts .btn{flex:1 1 auto}
@@ -553,6 +566,9 @@ const DF1=new Intl.DateTimeFormat('es-ES',{day:'numeric',month:'short',year:'2-d
 const fd=d=>{const x=toD(d);return x?DF1.format(x).replace('.',''):'—'};
 const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const fdl=d=>{const x=toD(d);return x?DF2.format(x):''};
+const DFW=new Intl.DateTimeFormat('es-ES',{weekday:'short',day:'numeric',month:'short'}),DFWL=new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'long'});
+const fdw=(d,long)=>{const x=toD(d);return x?(long?DFWL:DFW).format(x).replace(/\./g,'').replace(',',''):''};
+const cap=s=>s?String(s)[0].toUpperCase()+String(s).slice(1):s;
 const norm=s=>String(s||'').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Z0-9]+/g,' ').trim();
 const num=v=>{const n=parseInt(v,10);return Number.isFinite(n)?n:0};
 const clone=o=>JSON.parse(JSON.stringify(o??null));
@@ -650,7 +666,13 @@ const mdur=m=>num(m.dur)||cfg().dur;
 function pstats(pid,ms){let conv=0,pj=0,tit=0,min=0,g=0,a=0,ta=0,tr=0,vs=0,vn=0;const possible=ms.reduce((s,m)=>s+mdur(m),0);
   for(const m of ms){const r=m.lineup&&m.lineup[pid];if(!r||!r.c)continue;conv++;const mn=num(r.min);if(mn>0)pj++;if(r.t)tit++;min+=mn;g+=num(r.g);a+=num(r.a);ta+=num(r.ya);tr+=num(r.ra);if(num(r.v)){vs+=num(r.v);vn++}}
   return {conv,pj,tit,min,g,a,ta,tr,val:vn?vs/vn:null,possible,p:pct(min,possible)}}
-function attend(pid){const ss=sessions();const c=ss.filter(s=>(s.present||[]).includes(pid)).length;return {c,n:ss.length,p:pct(c,ss.length)}}
+// Entrenos: cuentan los que ya han pasado, con la lista pasada y que no se suspendieron
+const sesCount=s=>!s.off&&s.date<=today()&&s.ok!==false;
+const sesPending=s=>!s.off&&s.date<=today()&&s.ok===false;
+const TDAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const tdays=()=>Array.isArray(cfg().tdays)?cfg().tdays:[1,3,5];
+const sanOf=(s,pid)=>(s.san||{})[pid]||null;
+function attend(pid){const ss=sessions().filter(sesCount);const c=ss.filter(s=>(s.present||[]).includes(pid)).length;return {c,n:ss.length,p:pct(c,ss.length)}}
 const posLabel=p=>[LINES[p.line]||'',p.pos].filter(Boolean).join(' · ')||'Sin posición';
 const pname=id=>{const p=S.players[id];return p?(p.nick||p.name):'Jugador eliminado'};
 
@@ -1028,23 +1050,37 @@ minutos(){const ms=matches(S.mf),ps=players().filter(p=>p.status!=='baja');
   return h},
 
 entrenos(){const all=players().filter(p=>p.status!=='baja'),ss=sessions();const q=norm(S.q.entrenos||'');const ps=all.filter(p=>!q||norm((p.name||'')+' '+(p.nick||'')+' '+(p.num||'')).includes(q));
-  const day=S.tday||today();const cur=ss.find(s=>s.date===day);
-  let h=ph('Entrenos','Elige el día y marcas la asistencia de ese entreno. Abajo tienes el historial de todas las sesiones.',`<label class="vh" for="tdate">Día del entreno</label><input type="date" id="tdate" value="${day}" style="width:auto">${cur?`<button class="btn out" data-act="openSession" data-id="${cur.id}">Notas y opciones</button>`:`<button class="btn pri" data-act="newSession">Añadir entreno este día</button>`}`);
+  const td=today(),days=tdays();const nextS=[...ss].filter(s=>s.date>td).sort((a,b)=>a.date.localeCompare(b.date))[0];
+  const day=S.tday||(ss.find(s=>s.date===td)?td:(ss.find(s=>s.date<=td)||nextS||{}).date)||td;const cur=ss.find(s=>s.date===day);
+  const dtxt=days.length?days.map(d=>TDAYS[d]).join(', ').replace(/, ([^,]*)$/,' y $1'):'';
+  let h=ph('Entrenos',days.length?`Cada ${esc(dtxt)} se crea solo el entreno con todos presentes. Tú marcas quién falta y las sanciones.`:'Elige el día y marca la asistencia. Puedes fijar los días de entreno en Ajustes.',`<label class="vh" for="tdate">Día</label><input type="date" id="tdate" value="${day}" style="width:auto">${cur?`<button class="btn out" data-act="openSession" data-id="${cur.id}">Notas y opciones</button>`:`<button class="btn pri" data-act="newSession">Añadir entreno este día</button>`}`);
+  const pend=ss.filter(sesPending).sort((a,b)=>a.date.localeCompare(b.date));
+  if(pend.length)h+=`<div class="next pend"><span><b>Falta pasar lista</b> de ${pend.length} entreno${pend.length>1?'s':''}. Toca uno y marca a quien faltó, o pulsa “Todos presentes”.</span><div class="acts">${pend.slice(-8).map(s=>`<button class="btn sm ${s.date===day?'pri':''}" data-act="pickDay" data-v="${s.date}">${esc(fdw(s.date))}</button>`).join('')}</div></div>`;
+  // tira de sesiones
+  const strip=[...ss.filter(s=>s.date<=td).slice(0,7).reverse(),...(nextS?[nextS]:[])];
+  if(strip.length)h+=`<div class="sstrip" role="list">${strip.map(s=>{const k=s.off?'off':s.date>td?'fut':s.ok===false?'pend':'ok';const lab={off:'Sin entreno',fut:'Próximo',pend:'Sin pasar lista',ok:`${(s.present||[]).filter(id=>all.some(p=>p.id===id)).length}/${all.length}`}[k];return `<button role="listitem" class="ssc ${k} ${s.date===day?'on':''}" data-act="pickDay" data-v="${s.date}"><b>${esc(fdw(s.date))}</b><span>${esc(lab)}</span></button>`}).join('')}</div>`;
   if(!all.length)h+=`<div class="frame" style="margin-bottom:28px"><div class="empty">${ic('plantilla',40)}<h3>Primero mete la plantilla</h3><p>La asistencia se apunta por jugador.</p><button class="btn pri" data-act="go" data-v="plantilla">Ir a Plantilla</button></div></div>`;
-  else if(!cur)h+=`<div class="frame" style="margin-bottom:28px"><div class="empty">${ic('entrenos',40)}<h3>No hay entreno el ${esc(fdl(day))}</h3><p>Al añadirlo salen todos como presentes y tocas a quien falte.</p><button class="btn pri" data-act="newSession">Añadir entreno este día</button></div></div>`;
-  else{const pres=new Set(cur.present||[]);const np=all.filter(p=>pres.has(p.id)).length;
-    h+=`<section class="frame" style="margin-bottom:28px"><div class="fh"><h2>Entreno del ${esc(fdl(day))}</h2><span class="meta">${np} de ${all.length} presentes. Toca un jugador para cambiarlo.</span></div><div class="attgrid">${all.map(p=>{const on=pres.has(p.id);return `<button type="button" class="attp ${on?'on':''}" data-act="toggleAtt" data-s="${cur.id}" data-p="${p.id}" aria-pressed="${on}"><span class="d">${esc(p.num||'')}</span><span class="nm">${esc(p.nick||p.name)}</span><span class="st">${on?'Presente':'Falta'}</span></button>`}).join('')}</div>${(()=>{const ab=all.filter(p=>!pres.has(p.id));if(!ab.length)return '';const why=cur.why||{};return `<div class="fb whyb"><h3 class="sub">Motivo de las faltas</h3>${ab.map(p=>`<div class="whyr"><span>${esc(p.nick||p.name)}</span><label class="vh" for="why-${p.id}">Motivo de ${esc(p.nick||p.name)}</label><select id="why-${p.id}" data-why="${cur.id}" data-p="${p.id}"><option value="">Sin indicar</option>${Object.entries(WHY).map(([k,v])=>`<option value="${k}" ${why[p.id]===k?'selected':''}>${v}</option>`).join('')}</select></div>`).join('')}</div>`})()}${cur.notes?`<div class="fb"><p class="sec" style="margin:0;white-space:pre-wrap">${esc(cur.notes)}</p></div>`:''}</section>`}
-  if(all.length&&ss.length)h+=recuento(all,ss);
+  else if(!cur)h+=`<div class="frame" style="margin-bottom:28px"><div class="empty">${ic('entrenos',40)}<h3>No hay entreno el ${esc(fdl(day))}</h3><p>${days.length?'No es día de entreno fijo. Si hubo uno extra, añádelo.':'Al añadirlo salen todos como presentes y tocas a quien falte.'}</p><button class="btn pri" data-act="newSession">Añadir entreno este día</button></div></div>`;
+  else if(cur.off)h+=`<section class="frame" style="margin-bottom:28px"><div class="fh"><h2>${esc(cap(fdw(day,true)))}</h2><span class="pill off">Sin entreno</span></div><div class="empty"><h3>Ese día no hubo entreno</h3><p>${cur.offw?esc(cur.offw)+'. ':''}No cuenta en la asistencia.</p><button class="btn" data-act="sesOff" data-s="${cur.id}">Sí hubo entreno</button></div></section>`;
+  else{const pres=new Set(cur.present||[]);const np=all.filter(p=>pres.has(p.id)).length;const fut=cur.date>td;const san=cur.san||{};
+    h+=`<section class="frame" style="margin-bottom:28px"><div class="fh"><h2>${esc(cap(fdw(day,true)))}</h2>${fut?'<span class="pill fut">Próximo</span>':cur.ok===false?'<span class="pill pend">Sin pasar lista</span>':'<span class="pill ok">Lista pasada</span>'}<span class="meta">${np} de ${all.length} presentes${Object.keys(san).length?` · ${Object.keys(san).length} ${Object.keys(san).length>1?'sanciones':'sanción'}`:''}. Toca a un jugador para marcar falta.</span>
+      <div class="acts" style="margin-left:auto">${cur.ok===false&&!fut?`<button class="btn sm pri" data-act="listOk" data-s="${cur.id}">Lista pasada</button>`:''}<button class="btn sm" data-act="allIn" data-s="${cur.id}">Todos presentes</button><button class="btn sm ghost" data-act="sesOff" data-s="${cur.id}">No hubo entreno</button></div></div>
+      <div class="attgrid">${all.map(p=>{const on=pres.has(p.id),sn=san[p.id];return `<button type="button" class="attp ${on?'on':''} ${sn?'san':''}" data-act="toggleAtt" data-s="${cur.id}" data-p="${p.id}" aria-pressed="${on}"><span class="d">${esc(p.num||'')}</span><span class="nm">${esc(p.nick||p.name)}</span><span class="st">${on?'Presente':'Falta'}${sn?' · Sanción':''}</span></button>`}).join('')}</div>
+      ${(()=>{const ab=all.filter(p=>!pres.has(p.id));if(!ab.length)return '';const why=cur.why||{};return `<div class="fb whyb"><h3 class="sub">Motivo de las faltas</h3>${ab.map(p=>`<div class="whyr"><span>${esc(p.nick||p.name)}</span><label class="vh" for="why-${p.id}">Motivo de ${esc(p.nick||p.name)}</label><select id="why-${p.id}" data-why="${cur.id}" data-p="${p.id}"><option value="">Sin indicar</option>${Object.entries(WHY).map(([k,v])=>`<option value="${k}" ${why[p.id]===k?'selected':''}>${v}</option>`).join('')}</select></div>`).join('')}</div>`})()}
+      <div class="fb sanb"><h3 class="sub">Sanciones</h3>${Object.keys(san).length?`<ul class="sanl">${Object.entries(san).map(([pid,x])=>{const p=S.players[pid];return `<li><span><b>${esc(p?(p.num?p.num+'. ':'')+(p.nick||p.name):'Jugador borrado')}</b>${x.t?' · '+esc(x.t):''}</span><button class="btn sm ghost" data-act="sanDel" data-s="${cur.id}" data-p="${pid}" aria-label="Quitar la sanción">Quitar</button></li>`}).join('')}</ul>`:'<p class="meta" style="margin:0 0 10px">Nadie sancionado en este entreno.</p>'}
+        <div class="sanf"><label class="vh" for="san-p">Jugador</label><select id="san-p"><option value="">Jugador…</option>${all.filter(p=>!san[p.id]).map(p=>`<option value="${p.id}">${esc((p.num?p.num+'. ':'')+(p.nick||p.name))}</option>`).join('')}</select><label class="vh" for="san-t">Motivo de la sanción</label><input type="text" id="san-t" maxlength="80" placeholder="Motivo (de momento libre)"><button class="btn sm" data-act="sanAdd" data-s="${cur.id}">Apuntar sanción</button></div></div>
+      ${cur.notes?`<div class="fb"><p class="sec" style="margin:0;white-space:pre-wrap">${esc(cur.notes)}</p></div>`:''}</section>`}
+  if(all.length&&ss.some(sesCount))h+=recuento(all,ss.filter(sesCount));
   h+=`<h2 class="sect">Historial</h2>`;
   h+=`<div class="toolbar">${searchBox('entrenos','Buscar jugador…')}</div>`;
-  const vis=ss.slice(0,12);const pv=paged('entrenos',ps);
+  const vis=ss.filter(s=>s.date<=td).slice(0,12);const pv=paged('entrenos',ps);
   h+=`<div class="frame"><div class="scroll"><table class="t hist"><thead><tr><th>Jugador</th>${vis.map(s=>`<th class="n"><button class="sesb ${s.date===day?'on':''}" data-act="pickDay" data-v="${s.date}" title="Ver el entreno de este día">${fd(s.date)}</button></th>`).join('')}<th class="n">Asistencia</th></tr></thead><tbody>`;
   if(!all.length)h+=emptyRow(2,'plantilla','Primero mete la plantilla','La asistencia se apunta por jugador.',`<button class="btn pri" data-act="go" data-v="plantilla">Ir a Plantilla</button>`);
   else if(!ss.length)h+=emptyRow(2,'entrenos','Sin sesiones todavía','Elige el día arriba y pulsa “Añadir entreno este día”.');
   else if(!ps.length)h+=emptyRow(vis.length+2,'search','Ningún jugador coincide','Prueba con otro nombre.');
-  else h+=pv.map(p=>{const a=attend(p.id);return `<tr><td><span class="d" style="display:inline-block;width:2em;font-size:1.125rem">${esc(p.num||'')}</span>${esc(p.nick||p.name)}</td>${vis.map(s=>{const on=(s.present||[]).includes(p.id);return `<td class="n"><button class="att" data-act="toggleAtt" data-s="${s.id}" data-p="${p.id}" aria-pressed="${on}" aria-label="${esc(p.nick||p.name)}, ${fd(s.date)}: ${on?'presente':'ausente'}">${on?'✓':''}</button></td>`}).join('')}<td class="n">${minbar(a.p)}</td></tr>`}).join('');
+  else h+=pv.map(p=>{const a=attend(p.id);return `<tr><td><span class="d" style="display:inline-block;width:2em;font-size:1.125rem">${esc(p.num||'')}</span>${esc(p.nick||p.name)}</td>${vis.map(s=>{const on=(s.present||[]).includes(p.id),sn=sanOf(s,p.id);if(s.off)return `<td class="n"><span class="muted" title="Sin entreno">–</span></td>`;return `<td class="n"><button class="att ${s.ok===false?'pend':''} ${sn?'san':''}" data-act="toggleAtt" data-s="${s.id}" data-p="${p.id}" aria-pressed="${on}" aria-label="${esc(p.nick||p.name)}, ${fd(s.date)}: ${on?'presente':'ausente'}${sn?', sancionado':''}">${on?'✓':''}${sn?'<i>S</i>':''}</button></td>`}).join('')}<td class="n">${minbar(a.p)}</td></tr>`}).join('');
   h+=`</tbody></table></div>${pager('entrenos',ps.length)}</div>`;
-  if(ss.length>12)h+=`<p class="meta" style="margin-top:8px">Se ven las 12 últimas sesiones. El porcentaje cuenta las ${ss.length}.</p>`;
+  if(ss.length>12)h+=`<p class="meta" style="margin-top:8px">Se ven las 12 últimas sesiones. El porcentaje cuenta las ${ss.filter(sesCount).length} con lista pasada.</p>`;
   return h},
 
 liga(){if(S.lt==='calendario')S.lt='tabla';const c=cfg(),L=leagueData(),pages=(S.league&&S.league.pages)||[];const can=!!(desk&&desk.childProcess);
@@ -1078,11 +1114,12 @@ liga(){if(S.lt==='calendario')S.lt='tabla';const c=cfg(),L=leagueData(),pages=(S
 
 ajustes(){const c=cfg();const sec=(id,t,body,cls='')=>`<section class="frame setsec ${cls}" id="${id}"><div class="fh"><h2>${t}</h2></div><div class="fb">${body}</div></section>`;
   let h=ph('Ajustes','Datos del equipo, tu cuenta, copias de seguridad e instalar la app.');
-  h+=`<div class="setgrid"><nav class="setnav" aria-label="Secciones de ajustes">${[['s-equipo','Equipo'],['s-acceso','Cuenta'],...(S.isAdmin?[['s-cuentas','Cuentas'],['s-fvf','Descargas FVF']]:[]),['s-copias','Copias de seguridad'],['s-app','Instalar la app'],['s-peligro','Zona de peligro']].map(([i,t])=>`<a href="#${i}" data-act="jump" data-v="${i}">${t}</a>`).join('')}</nav><div>`;
+  h+=`<div class="setgrid"><nav class="setnav" aria-label="Secciones de ajustes">${[['s-equipo','Equipo'],['s-entrenos','Días de entreno'],['s-acceso','Cuenta'],...(S.isAdmin?[['s-cuentas','Cuentas'],['s-fvf','Descargas FVF']]:[]),['s-copias','Copias de seguridad'],['s-app','Instalar la app'],['s-peligro','Zona de peligro']].map(([i,t])=>`<a href="#${i}" data-act="jump" data-v="${i}">${t}</a>`).join('')}</nav><div>`;
   h+=sec('s-equipo','Equipo',`<p>Se usan en toda la app y en el reparto de minutos.</p><div class="grid2"><div class="field"><label for="c-team">Nombre del equipo</label><input type="text" id="c-team" value="${esc(c.team)}"></div><div class="field"><label for="c-season">Temporada</label><input type="text" id="c-season" value="${esc(c.season)}"></div></div><div class="grid2"><div class="field"><label for="c-format">Modalidad</label><select id="c-format">${[[11,'Fútbol 11'],[8,'Fútbol 8'],[7,'Fútbol 7']].map(([v,t])=>`<option value="${v}" ${+c.format===v?'selected':''}>${t}</option>`).join('')}</select></div><div class="field"><label for="c-dur">Duración del partido en minutos</label><input type="number" id="c-dur" min="10" max="120" value="${esc(c.dur)}"></div></div><div class="field"><label for="c-fvf">Cómo aparece tu equipo en la FVF</label><input type="text" id="c-fvf" value="${esc(c.fvfTeam)}" placeholder="Por ejemplo: RETUERTO"><span class="help">Basta con una parte del nombre. Sirve para resaltarlo en la liga y rellenar partidos desde ella.</span></div><button class="btn pri" data-act="saveCfg">Guardar cambios</button>`);
   h+=sec('s-acceso','Cuenta',`<p>Has entrado como <b>${esc(userName())}</b>. Tus datos se guardan en tu cuenta y los ves en cualquier ordenador o móvil donde entres.</p><div class="acts"><button class="btn" data-act="pwChange">Cambiar contraseña</button><button class="btn" data-act="logout">Cerrar sesión</button></div>`);
   if(S.isAdmin)h+=sec('s-cuentas','Cuentas',admPanel());
   if(S.isAdmin)h+=sec('s-fvf','Descargas de la FVF',fvfPanel());
+  {const dd=tdays();h+=sec('s-entrenos','Días de entreno',`<p>Esos días se crea solo un entreno con todos presentes, para que solo tengas que marcar faltas y sanciones. Si un día no hay entreno, márcalo como “No hubo entreno”.</p><fieldset class="tdays"><legend class="lbl">Días</legend>${[1,2,3,4,5,6,0].map(d=>`<label class="chk"><input type="checkbox" data-tday="${d}" ${dd.includes(d)?'checked':''}> ${cap(TDAYS[d])}</label>`).join('')}</fieldset><div class="field" style="max-width:260px"><label for="c-tfrom">Crear entrenos desde</label><input type="date" id="c-tfrom" value="${esc(cfg().tfrom||today())}"><span class="help">Si pones una fecha pasada, se crean también los entrenos desde ese día, pendientes de pasar lista.</span></div><button class="btn pri" data-act="saveTdays">Guardar días</button>`)}
   h+=sec('s-copias','Copias de seguridad',`<p>${S.mode==='cloud'?'Tus datos se guardan en tu cuenta de Banquillo. Aun así, saca una copia de vez en cuando.':'Ahora mismo los datos se guardan solo en este equipo. Saca copias a menudo.'}</p><div class="acts"><button class="btn pri" data-act="export">Descargar copia</button><button class="btn" data-act="import">Importar una copia</button></div>`);
   h+=sec('s-app','Instalar la app',`<p class="meta" style="margin-bottom:8px">Banquillo web 1.0</p><p>Puedes tenerla como una app más en el ordenador o en el móvil, sin barra del navegador.</p>${S.canInstall?'<button class="btn pri" data-act="pwaInstall">Instalar Banquillo</button>':'<p class="help">En Chrome o Edge: icono de instalar a la derecha de la barra de direcciones. En iPhone: Compartir › Añadir a pantalla de inicio. En Android: menú › Instalar app.</p>'}`);
   const n=Object.keys(allDocs()).length;
@@ -1094,7 +1131,7 @@ function fvfPanel(){const D=S.fvfd;if(!D){setTimeout(()=>ACT.fvfDiag(),0);return
   const when=t=>new Date(t).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});const paused=D.until>Date.now();
   let h=`<p>Todas las cuentas comparten un mismo ritmo: una petición cada 8 segundos y como mucho 60 por hora entre todos. Lo que ya se ha bajado se reutiliza, y si la FVF bloquea, nadie vuelve a llamarla hasta que pase la pausa.</p>
   <div class="facts" style="margin:0 0 16px"><div><dt>Última hora</dt><dd>${D.h1} peticiones</dd></div><div><dt>Últimas 24 horas</dt><dd>${D.h24} peticiones</dd></div><div><dt>Estado</dt><dd>${paused?`<span class="warn">En pausa hasta las ${esc(hhmm(D.until))}</span>`:'Descargando con normalidad'}</dd></div></div>`;
-  h+=D.blocks.length?`<h3 class="sub">Últimos bloqueos de la FVF</h3><ul class="lu">${D.blocks.map(b=>`<li><span>${esc(when(b.at))}: respuesta ${esc(b.code)} tras ${esc(b.h1)} peticiones en la última hora (${esc(b.m10)} en los últimos 10 minutos), en ${esc(b.url||'')}. Pausa de ${esc(b.mins)} min.</span></li>`).join('')}</ul>`:'<p class="meta" style="margin-bottom:12px">La FVF no ha bloqueado ninguna descarga todavía.</p>';
+  h+=(D.blocks||[]).length?`<h3 class="sub">Últimos bloqueos de la FVF</h3><ul class="lu">${(D.blocks||[]).map(b=>`<li><span>${esc(when(b.at))}: respuesta ${esc(b.code)} tras ${esc(b.h1)} peticiones en la última hora (${esc(b.m10)} en los últimos 10 minutos), en ${esc(b.url||'')}. Pausa de ${esc(b.mins)} min.</span></li>`).join('')}</ul>`:'<p class="meta" style="margin-bottom:12px">La FVF no ha bloqueado ninguna descarga todavía.</p>';
   return h+`<div class="acts"><button class="btn sm" data-act="fvfDiag">Actualizar</button>${paused?'<button class="btn sm" data-act="fvfResume">Quitar la pausa ya</button>':''}</div>`}
 function admPanel(){const A=S.adm;if(!A){setTimeout(()=>ACT.admLoad(),0);return '<p class="muted">Cargando las cuentas…</p>'}
   let h=`<p>Eres administrador: ves todas las cuentas, puedes entrar en su equipo, cambiarles la contraseña o crear cuentas nuevas para otros entrenadores.</p><div class="acts" style="margin-bottom:16px"><button class="btn pri" data-act="admNew">Crear cuenta</button><button class="btn" data-act="admLoad">Actualizar</button></div>`;
@@ -1118,13 +1155,13 @@ function syncPanel(pages,can){const base=lgBase()||calURL();if(!base)return '';c
 const WHY={les:'Lesión',enf:'Enfermo',est:'Estudios',fam:'Familiar',ot:'Otro motivo',na:'Sin avisar'};
 function recuento(all,ss0){const tp=S.rf.tp||'';const td=today();const from=tp==='30'?new Date(Date.now()-30*864e5).toISOString().slice(0,10):tp==='mes'?td.slice(0,8)+'01':'';
   const ss=ss0.filter(s=>!from||s.date>=from).sort((a,b)=>a.date.localeCompare(b.date));const n=ss.length;
-  const rows=all.map(p=>{let c=0,run=0;const why={};for(const s of ss){if((s.present||[]).includes(p.id)){c++;run=0}else{run++;const w=(s.why||{})[p.id]||'';why[w]=(why[w]||0)+1}}return {p,c,f:n-c,pc:pct(c,n),run,why}}).sort((a,b)=>a.pc-b.pc||b.run-a.run||String(a.p.name).localeCompare(String(b.p.name)));
+  const rows=all.map(p=>{let c=0,run=0,sn=0;const why={};for(const s of ss){if(sanOf(s,p.id))sn++;if((s.present||[]).includes(p.id)){c++;run=0}else{run++;const w=(s.why||{})[p.id]||'';why[w]=(why[w]||0)+1}}return {p,c,f:n-c,pc:pct(c,n),run,why,sn}}).sort((a,b)=>a.pc-b.pc||b.run-a.run||String(a.p.name).localeCompare(String(b.p.name)));
   const tot=rows.reduce((s,r)=>s+r.f,0),avg=n?Math.round(rows.reduce((s,r)=>s+r.pc,0)/rows.length):0,full=rows.filter(r=>n&&r.c===n).length;const byW={};rows.forEach(r=>Object.entries(r.why).forEach(([k,v])=>byW[k]=(byW[k]||0)+v));
   const wtxt=w=>Object.entries(w).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${v} ${(WHY[k]||'sin indicar').toLowerCase()}`).join(', ');
   let h=`<div class="rech"><h2 class="sect" style="margin:0">Recuento</h2><div class="fctl"><label for="tp" class="meta">Periodo</label><select id="tp" data-rf="tp"><option value="">Toda la temporada</option><option value="30" ${tp==='30'?'selected':''}>Últimos 30 días</option><option value="mes" ${tp==='mes'?'selected':''}>Este mes</option></select></div></div>`;
   if(!n)return h+`<div class="frame" style="margin-bottom:28px"><div class="empty">${ic('entrenos',40)}<h3>Sin entrenos en este periodo</h3><p>Elige otro periodo.</p></div></div>`;
-  h+=`<div class="kpis" style="margin-bottom:0"><div class="kpi"><b>${n}</b><span>Entrenos</span></div><div class="kpi"><b>${avg}%</b><span>Asistencia media</span></div><div class="kpi"><b>${full}</b><span>Jugadores sin faltar</span></div><div class="kpi"><b>${tot}</b><span>Faltas en total${tot?': '+esc(wtxt(byW)):''}</span></div></div>`;
-  h+=`<div class="frame" style="margin:0 0 28px;border-top:0"><div class="scroll"><table class="t ct ctr"><thead><tr><th>Jugador</th><th class="n">Asiste</th><th class="n">Faltas</th><th>Asistencia</th><th class="x">Motivos</th><th class="n">Faltas seguidas</th></tr></thead><tbody>${rows.map(r=>`<tr class="rw"><td class="nmc"><span class="d" style="display:inline-block;width:2em;font-size:1.125rem">${esc(r.p.num||'')}</span>${esc(r.p.nick||r.p.name)}</td><td class="n hm">${r.c}</td><td class="n hm">${r.f}</td><td class="mins" style="min-width:160px">${minbar(r.pc)}</td><td class="m">${r.c} de ${n}${r.f?` · ${r.f} falta${r.f===1?'':'s'}`:''}${r.run>=3?` · <b class="warn">${r.run} seguidas</b>`:''}${r.f&&Object.keys(r.why).some(k=>k)?` · ${esc(wtxt(r.why))}`:''}</td><td class="x sec">${r.f?esc(wtxt(r.why)):'<span class="muted">—</span>'}</td><td class="n hm">${r.run>=3?`<b class="warn">${r.run}</b>`:r.run||''}</td></tr>`).join('')}</tbody></table></div></div>`;
+  h+=`<div class="kpis" style="margin-bottom:0"><div class="kpi"><b>${n}</b><span>Entrenos</span></div><div class="kpi"><b>${avg}%</b><span>Asistencia media</span></div><div class="kpi"><b>${full}</b><span>Jugadores sin faltar</span></div><div class="kpi"><b>${tot}</b><span>Faltas en total${tot?': '+esc(wtxt(byW)):''}</span></div><div class="kpi"><b>${rows.reduce((s,r)=>s+r.sn,0)}</b><span>Sanciones</span></div></div>`;
+  h+=`<div class="frame" style="margin:0 0 28px;border-top:0"><div class="scroll"><table class="t ct ctr"><thead><tr><th>Jugador</th><th class="n">Asiste</th><th class="n">Faltas</th><th>Asistencia</th><th class="x">Motivos</th><th class="n">Faltas seguidas</th><th class="n">Sanciones</th></tr></thead><tbody>${rows.map(r=>`<tr class="rw"><td class="nmc"><span class="d" style="display:inline-block;width:2em;font-size:1.125rem">${esc(r.p.num||'')}</span>${esc(r.p.nick||r.p.name)}</td><td class="n hm">${r.c}</td><td class="n hm">${r.f}</td><td class="mins" style="min-width:160px">${minbar(r.pc)}</td><td class="m">${r.c} de ${n}${r.f?` · ${r.f} falta${r.f===1?'':'s'}`:''}${r.run>=3?` · <b class="warn">${r.run} seguidas</b>`:''}${r.sn?` · <b class="warn">${r.sn} sanci${r.sn>1?'ones':'ón'}</b>`:''}${r.f&&Object.keys(r.why).some(k=>k)?` · ${esc(wtxt(r.why))}`:''}</td><td class="x sec">${r.f?esc(wtxt(r.why)):'<span class="muted">—</span>'}</td><td class="n hm">${r.run>=3?`<b class="warn">${r.run}</b>`:r.run||''}</td><td class="n hm">${r.sn?`<b class="warn">${r.sn}</b>`:''}</td></tr>`).join('')}</tbody></table></div></div>`;
   return h}
 function teamLinks(){const out=[];for(const p of (S.league&&S.league.pages)||[])for(const l of p.ln||[])if(/resultadosequipo|idequipo|[?&]ideq=/i.test(l.u)&&!out.includes(l.u))out.push(l.u);return out}
 const mkey=m=>(m.j??'')+'|'+norm(m.h)+'|'+norm(m.a);
@@ -1327,12 +1364,18 @@ delMatch:()=>{put(dr.id,null);closeDrawer();toast('Partido borrado')},
 pickDay:b=>{S.tday=b.dataset.v;render();window.scrollTo(0,0)},
 newSession:()=>{const d=S.tday||($('#tdate')&&$('#tdate').value)||today();const ex=sessions().find(s=>s.date===d);if(ex){S.tday=d;render();return}
   if(!players().length){toast('Primero mete jugadores en Plantilla.');return}
-  put(gid('t_'),{date:d,present:players().filter(p=>!p.status||p.status==='ok').map(p=>p.id),notes:''});S.tday=d;render();toast('Entreno añadido. Toca a quien faltó.')},
-toggleAtt:b=>{const s=clone(S.trainings[b.dataset.s]);if(!s)return;const set=new Set(s.present||[]);set.has(b.dataset.p)?set.delete(b.dataset.p):set.add(b.dataset.p);s.present=[...set];if(s.why&&set.has(b.dataset.p)){delete s.why[b.dataset.p]}put(b.dataset.s,s);render()},
+  put('t_'+d,{...newSes(d)});S.tday=d;render();toast('Entreno añadido. Toca a quien faltó.')},
+toggleAtt:b=>{const s=clone(S.trainings[b.dataset.s]);if(!s)return;const set=new Set(s.present||[]);set.has(b.dataset.p)?set.delete(b.dataset.p):set.add(b.dataset.p);s.present=[...set];if(s.why&&set.has(b.dataset.p)){delete s.why[b.dataset.p]}if(s.date<=today())s.ok=true;put(b.dataset.s,s);render()},
+listOk:b=>{const s=clone(S.trainings[b.dataset.s]);if(!s)return;s.ok=true;put(b.dataset.s,s);render();toast(`Lista del ${fdl(s.date)} pasada.`)},
+allIn:b=>{const s=clone(S.trainings[b.dataset.s]);if(!s)return;s.present=players().filter(p=>p.status!=='baja').map(p=>p.id);s.why={};if(s.date<=today())s.ok=true;put(b.dataset.s,s);render();toast('Todos presentes.')},
+sesOff:b=>{const s=clone(S.trainings[b.dataset.s]);if(!s)return;s.off=!s.off;if(s.off)s.offw=($('#ses-offw')||{}).value||s.offw||'';put(b.dataset.s,s);render();toast(s.off?`El ${fdl(s.date)} queda como día sin entreno. No cuenta en la asistencia.`:'Vuelve a contar como entreno.')},
+sanAdd:b=>{const sid=b.dataset.s;const pid=($('#san-p')||{}).value;const txt=clean(($('#san-t')||{}).value||'');if(!pid){toast('Elige el jugador sancionado.');return}const s=clone(S.trainings[sid]);if(!s)return;s.san={...(s.san||{}),[pid]:{t:txt,at:Date.now()}};if(s.date<=today())s.ok=true;put(sid,s);render();toast(`Sanción apuntada a ${short(S.players[pid])}.`)},
+sanDel:b=>{const s=clone(S.trainings[b.dataset.s]);if(!s||!s.san)return;delete s.san[b.dataset.p];put(b.dataset.s,s);render()},
+saveTdays:async()=>{const days=[...document.querySelectorAll('[data-tday]')].filter(x=>x.checked).map(x=>+x.dataset.tday);const from=($('#c-tfrom')||{}).value||cfg().tfrom||today();await put('cfg',{...S.cfg,tdays:days,tfrom:from});const n=await ensureTrainings();render();toast(days.length?`Días de entreno guardados${n?`: ${n} entreno${n>1?'s':''} creado${n>1?'s':''}`:''}.`:'Sin días fijos: los entrenos se añaden a mano.')},
 openSession:b=>openDrawer({type:'session',id:b.dataset.id}),
 saveSession:()=>{const s=clone(S.trainings[dr.id]);s.notes=$('#ss-notes').value;put(dr.id,s);toast('Notas guardadas');closeDrawer()},
 allPresent:()=>{const s=clone(S.trainings[dr.id]);s.present=players().filter(p=>p.status!=='baja').map(p=>p.id);put(dr.id,s);renderDrawer();render()},
-delSession:()=>{put(dr.id,null);closeDrawer();toast('Entreno borrado')},
+delSession:()=>{const s=S.trainings[dr.id];if(s&&s.auto)put('cfg',{...S.cfg,tskip:[...new Set([...(cfg().tskip||[]),s.date])]});put(dr.id,null);closeDrawer();toast('Entreno borrado')},
 fetch:()=>{const u=clean(S.url||($('#fvfurl')&&$('#fvfurl').value)||'');if(/NFG_CmpJornada|NFG_VisCalendario/i.test(u))startLeague(u);else addSource(u)},
 sync:()=>syncLeague(false),
 leagueSwitch:()=>{const u=S.newLeague;if(u)startLeague(u)},
@@ -1649,7 +1692,7 @@ async function addActaPlayers(){const sel=dr.list.filter(x=>x.on&&clean(x.name))
 function actaInput(e){const t=e.target;if(!dr||dr.type!=='acta'||!t.dataset||!t.dataset.ak)return;const it=dr.list[+t.dataset.i];if(!it)return;
   if(t.dataset.ak==='on'){it.on=t.checked;const k=dr.list.filter(x=>x.on).length;const b=$('#acta-add');if(b){b.disabled=!k;b.textContent=k?`Añadir ${k} jugador${k>1?'es':''}`:'Elige algún jugador'}}
   else if(t.dataset.ak==='line')it.line=t.value;else it[t.dataset.ak]=t.value}
-document.addEventListener('change',e=>{const t=e.target;if(t.id==='au-files'&&dr&&dr.type==='actaUp'){for(const f of t.files)dr.items.push({name:f.name,file:f,st:'cola'});t.value='';renderDrawer();runActaUp();return}if(t.dataset&&t.dataset.msort){const [k,d]=t.value.split('|');S.sort[t.dataset.msort]={k,d:+d};S.pg[t.dataset.msort]=0;render();return}if(t.id==='tdate'){S.tday=t.value||today();render();return}if(t.dataset&&t.dataset.why){const s=clone(S.trainings[t.dataset.why]);if(!s)return;s.why={...(s.why||{})};if(t.value)s.why[t.dataset.p]=t.value;else delete s.why[t.dataset.p];put(t.dataset.why,s);render();return}if(t.dataset&&t.dataset.rf!=null){S.rf={...S.rf,[t.dataset.rf]:t.value};render()}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='au-files'&&dr&&dr.type==='actaUp'){for(const f of t.files)dr.items.push({name:f.name,file:f,st:'cola'});t.value='';renderDrawer();runActaUp();return}if(t.dataset&&t.dataset.msort){const [k,d]=t.value.split('|');S.sort[t.dataset.msort]={k,d:+d};S.pg[t.dataset.msort]=0;render();return}if(t.id==='tdate'){S.tday=t.value||today();render();return}if(t.dataset&&t.dataset.why){const s=clone(S.trainings[t.dataset.why]);if(!s)return;s.why={...(s.why||{})};if(t.value)s.why[t.dataset.p]=t.value;else delete s.why[t.dataset.p];if(s.date<=today())s.ok=true;put(t.dataset.why,s);render();return}if(t.dataset&&t.dataset.rf!=null){S.rf={...S.rf,[t.dataset.rf]:t.value};render()}});
 document.addEventListener('submit',e=>{if(e.target.id==='gateform'){e.preventDefault();gateSubmit()}});
 const toEmail=u=>u.includes('@')?u.trim().toLowerCase():u.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9._-]+/g,'.').replace(/^\.+|\.+$/g,'')+'@usuarios.banquillo.app';
 async function gateSubmit(){const u=clean(($('#g-user')||{}).value||''),p=($('#g-pass')||{}).value||'',p2=($('#g-pass2')||{}).value;S.gateUser=u;S.gateMsg='';
@@ -1719,14 +1762,23 @@ renderSide();initStore();initDesk();initSample();
 (function wait(k){if(S.loaded&&desk&&desk.childProcess){armSync();onOpen();return}if(k<40)setTimeout(()=>wait(k+1),1500)})(0);
 
 matchMedia('(max-width:760px)').addEventListener('change',()=>{if(S.loaded&&!gateOn()){render();if(dr)renderDrawer()}});
-async function onOpen(){try{const na=await fillFromActas();if(na){render();toast(`${na} convocatoria${na>1?'s':''} rellenada${na>1?'s':''} con las actas que ya tenías.`)}}catch(e){}autoTick()}
+let ENS=null;function ensureTrainings(){if(!ENS)ENS=ensureT().finally(()=>{ENS=null});return ENS}
+const newSes=d=>{const ps=players().filter(p=>p.status!=='baja');const why={};for(const p of ps)if(p.status==='les')why[p.id]='les';else if(p.status==='enf')why[p.id]='enf';return {date:d,present:ps.filter(p=>!p.status||p.status==='ok'||p.status==='san').map(p=>p.id),why,notes:''}};
+async function ensureT(){if(!S.loaded||!SESSION||!players().length)return 0;const days=tdays();if(!days.length)return 0;const td=today();
+  let from=cfg().tfrom;if(!from){from=td;await put('cfg',{...S.cfg,tfrom:from,tdays:days})}
+  const skip=new Set(cfg().tskip||[]);const have=new Set(sessions().map(s=>s.date));const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const d=new Date(from+'T12:00:00'),end=new Date(td+'T12:00:00');end.setDate(end.getDate()+7);let n=0,future=sessions().some(s=>s.date>td&&!s.off);
+  for(;d<=end;d.setDate(d.getDate()+1)){const k=iso(d);if(!days.includes(d.getDay())||skip.has(k)||have.has(k))continue;if(k>td){if(future)break;future=true}
+    await put('t_'+k,{...newSes(k),auto:true,ok:false});have.add(k);n++}
+  return n}
+async function onOpen(){try{const nt=await ensureTrainings();if(nt)render()}catch(e){}try{const na=await fillFromActas();if(na){render();toast(`${na} convocatoria${na>1?'s':''} rellenada${na>1?'s':''} con las actas que ya tenías.`)}}catch(e){}autoTick()}
 // Actualización automática: lo que falte en cuanto se puede y el calendario entero cada FULL_H horas.
 const FULL_H=6;const AUTO={timer:null,last:0};
 function autoNext(){const L=S.league||{};if(!(calURL()||lgBase()))return null;const sy=L.sync||{};if(sy.until&&sy.until>Date.now())return sy.until;
   const lw=liveWin();if(lw.length){const pg=L.pages||[];return Math.max(Date.now(),Math.min(...lw.map(j=>((pg.find(p=>p.j===j&&p.ms&&p.ms.length)||{}).jat||0)+28*60e3)))}
   const need=!lgCal().length||jNeeded().length||nextNeeded().length||calMissing();const full=(L.calAt||0)+FULL_H*3600e3;
   return need?Math.max(Date.now(),AUTO.last+15*60e3):Math.max(full,AUTO.last+15*60e3)}
-function autoTick(){clearTimeout(AUTO.timer);const lw=S.league?liveWin().length:0;AUTO.timer=setTimeout(autoTick,lw?60e3:5*60e3);
+function autoTick(){clearTimeout(AUTO.timer);if(S.loaded&&SESSION&&!gateOn()&&AUTO.tday!==today()){AUTO.tday=today();ensureTrainings().then(n=>{if(n)render()}).catch(()=>{})}const lw=S.league?liveWin().length:0;AUTO.timer=setTimeout(autoTick,lw?60e3:5*60e3);
   if(!S.loaded||!SESSION||SY.on||gateOn())return;const L=S.league||{};if(!(calURL()||lgBase()))return;
   const sy=L.sync||{};if(sy.until&&sy.until>Date.now()){armSync();return}
   if(liveNeeded().length){AUTO.last=Date.now();syncLeague(true);return}
